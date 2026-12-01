@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS users (
     referrals_count INTEGER NOT NULL DEFAULT 0,
     captcha_passed INTEGER NOT NULL DEFAULT 0,
     welcome_bonus_claimed INTEGER NOT NULL DEFAULT 0,
-    facts_completed TEXT DEFAULT ''
+    facts_completed TEXT DEFAULT ''  
 );
 
 
@@ -129,6 +129,24 @@ BADGES_SEED = [
 ]
 
 
+def seed_badges(conn):
+    """Засеивает таблицу badges, если она пуста."""
+    conn.executescript("""
+        CREATE TABLE IF NOT EXISTS badges (
+            code TEXT PRIMARY KEY,
+            title TEXT NOT NULL
+        );
+    """)
+    
+    row = conn.execute("SELECT COUNT(*) FROM badges").fetchone()
+    if row[0] == 0:
+        for code, title in BADGES_SEED:
+            conn.execute(
+                "INSERT INTO badges (code, title) VALUES (?, ?)",
+                (code, title)
+            )
+
+
 def get_connection():
     Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
@@ -151,8 +169,7 @@ def init_db():
             "ALTER TABLE users ADD COLUMN referral_code TEXT",
             "ALTER TABLE users ADD COLUMN referrals_count INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN captcha_passed INTEGER NOT NULL DEFAULT 0",
-            "ALTER TABLE users ADD COLUMN welcome_bonus_claimed INTEGER NOT NULL DEFAULT 0", 
-            "ALTER TABLE users ADD COLUMN facts_completed TEXT DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN welcome_bonus_claimed INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN pzm INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN knowledge_crystals INTEGER NOT NULL DEFAULT 0",
         ]
@@ -161,7 +178,10 @@ def init_db():
             try:
                 conn.execute(sql)
             except Exception:
-                pass  # Колонка уже есть
+                pass
+        
+        # Засеиваем таблицу badges
+        seed_badges(conn)
         
         conn.commit()
     finally:

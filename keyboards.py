@@ -624,3 +624,74 @@ def fact_result_kb(fact_id, is_correct, next_fact_id=None):
         types.InlineKeyboardButton("🏠 Главное меню", callback_data="menu:home")
     )
     return markup
+
+
+def facts_list_kb(completed_ids, next_fact_id, facts_list):
+    """Клавиатура со списком фактов: пройденные ✅, следующий ▶️."""
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    
+    for fact in facts_list:
+        fid = fact["id"]
+        short_title = fact.get("short_title", f"Факт №{fid}")
+        
+        if fid in completed_ids:
+            # Пройденный факт — можно перечитать
+            text = f"✅ {fid}. {short_title}"
+            callback = f"fact10:review:{fid}"
+        elif fid == next_fact_id:
+            # Следующий факт — продолжить обучение
+            text = f"▶️ {fid}. {short_title}"
+            callback = f"fact10:start:{fid}"
+        else:
+            # Будущие факты — не показываем
+            continue
+        
+        markup.add(types.InlineKeyboardButton(text, callback_data=callback))
+    
+    markup.add(types.InlineKeyboardButton("⬅️ Назад", callback_data="menu:academy"))
+    return markup
+
+
+def fact_review_step_kb(fact_id, step_index, total_steps):
+    """Клавиатура для режима чтения (без наград)."""
+    markup = types.InlineKeyboardMarkup()
+    if step_index < total_steps - 1:
+        markup.add(
+            types.InlineKeyboardButton(
+                "➡️ Далее",
+                callback_data=f"fact10:review_step:{fact_id}:{step_index + 1}"
+            )
+        )
+    else:
+        # Последний шаг — показать вопрос (без наград)
+        markup.add(
+            types.InlineKeyboardButton(
+                "❓ Ответить на вопрос",
+                callback_data=f"fact10:review_quiz:{fact_id}"
+            )
+        )
+    markup.add(
+        types.InlineKeyboardButton("⬅️ К списку фактов", callback_data="academy:facts_start")
+    )
+    return markup
+
+
+def fact_review_result_kb(fact_id, is_correct):
+    """Клавиатура после ответа в режиме чтения."""
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    
+    if not is_correct:
+        markup.add(
+            types.InlineKeyboardButton(
+                "🔄 Попробовать ещё раз",
+                callback_data=f"fact10:review_quiz:{fact_id}"
+            )
+        )
+    
+    markup.add(
+        types.InlineKeyboardButton("⬅️ К списку фактов", callback_data="academy:facts_start")
+    )
+    return markup
+
+
+

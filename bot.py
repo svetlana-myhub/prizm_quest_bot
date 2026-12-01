@@ -97,6 +97,11 @@ from keyboards import (
     final_test_next_kb,
     final_test_result_kb,
     final_test_retry_kb,
+    back_menu_kb,
+    achievements_kb,
+    fact_review_step_kb,
+    fact_review_result_kb,
+
 )
 from texts import (
     FINAL_TEST_INTRO,
@@ -1479,10 +1484,25 @@ def show_referrals(call):
 def show_achievements(call):
     """Достижения."""
     bot.answer_callback_query(call.id)
-    user = db.get_user(call.from_user.id)
-    badges_count = user.get("badges_count", 0) if user else 0
     
-    text = ACHIEVEMENTS_TEXT.format(badges_count=badges_count)
+    # Функция уже возвращает готовые названия бейджей
+    badges = db.get_user_badges(call.from_user.id)
+    
+    if badges:
+        badge_list = "\n".join(f"• {name}" for name in badges)
+        text = (
+            f"<b>🏆 Ваши достижения</b>\n\n"
+            f"Получено бейджей: <b>{len(badges)}</b>\n\n"
+            f"{badge_list}\n\n"
+            f"Продолжайте обучение, чтобы открыть новые достижения! 💎"
+        )
+    else:
+        text = (
+            f"<b>🏆 Ваши достижения</b>\n\n"
+            f"У вас пока нет бейджей.\n\n"
+            f"Пройдите обучение, чтобы получить первый бейдж! 💎"
+        )
+    
     edit_or_send(call, text, achievements_kb())
 
 
@@ -1553,18 +1573,18 @@ def facts_progress_back(call):
 
 
 def show_facts_progress(call):
-    """Экран прогресса 10 фактов."""
+    """Экран прогресса 10 фактов со списком."""
     completed = db.get_facts10_completed(call.from_user.id)
-    total = 10  # Всего фактов в обучении
+    total = len(facts_10.FACTS)
     crystals = db.get_knowledge_crystals(call.from_user.id)
     balance = db.get_pzm_balance(call.from_user.id)
     
     # Прогресс-бары
     facts_filled = "💎" * len(completed)
-    facts_empty = "🤍" * (10 - len(completed))
+    facts_empty = "🤍" * (total - len(completed))
     
-    # Квест (пока заглушка, потом подключим)
-    quest_progress = 0  # TODO: подключить реальный прогресс квеста
+    # Квест (пока заглушка)
+    quest_progress = 0
     quest_filled = "🟣" * quest_progress
     quest_empty = "🤍" * (5 - quest_progress)
     
@@ -1579,6 +1599,7 @@ def show_facts_progress(call):
             next_fact_id = fact["id"]
             break
     
+    # Формируем текст
     text = (
         f"<b>🎓 Ваше обучение Prizm</b>\n\n"
         f"Факты: <b>{len(completed)}/{total}</b>\n"
@@ -1587,29 +1608,46 @@ def show_facts_progress(call):
         f"{quest_filled}{quest_empty}\n\n"
         f"💎 Кристаллы Знания: <b>{crystals}</b>\n"
         f"💸 Баланс PZM: <b>{balance}</b>\n\n"
-        f"🏆 Бейджи: {badges_text}\n"
+        f"🏆 Бейджи: {badges_text}\n\n"
+        f"Нажмите на факт, чтобы прочитать или продолжить 👇"
     )
     
+    # Создаём клавиатуру со списком фактов
     markup = types.InlineKeyboardMarkup(row_width=1)
-    if next_fact_id:
-        markup.add(
-            types.InlineKeyboardButton(
-                f"➡️ Продолжить с Факта №{next_fact_id}",
-                callback_data=f"fact10:start:{next_fact_id}"
-            )
-        )
-    elif len(completed) == total:
+    
+    for fact in facts_10.FACTS:
+        fid = fact["id"]
+        short_title = fact.get("short_title", f"Факт №{fid}")
+        
+        if fid in completed:
+            # Пройденный факт — можно перечитать
+            button_text = f"✅ {fid}. {short_title}"
+            callback = f"fact10:review:{fid}"
+        elif fid == next_fact_id:
+            # Следующий факт — продолжить обучение
+            button_text = f"▶️ {fid}. {short_title}"
+            callback = f"fact10:start:{fid}"
+        else:
+            # Будущие факты — не показываем
+            continue
+        
+        markup.add(types.InlineKeyboardButton(button_text, callback_data=callback))
+    
+    # Кнопка для получения артефакта, если все факты пройдены
+    if len(completed) == 10:  # Артефакт только после всех 10 фактов
         markup.add(
             types.InlineKeyboardButton(
                 "🌈 Забрать артефакт «Спектр Знания»",
                 callback_data="fact10:all_done"
             )
         )
-    
-    if completed:
+
+        # Кнопка сброса для админа
+    if call.from_user.id in ADMIN_TG_IDS and completed:
         markup.add(
             types.InlineKeyboardButton("🔄 Начать сначала", callback_data="fact10:reset")
         )
+
     markup.add(
         types.InlineKeyboardButton("⬅️ Назад", callback_data="menu:academy")
     )
@@ -1619,9 +1657,11 @@ def show_facts_progress(call):
 
 @bot.callback_query_handler(func=lambda call: call.data == "academy:facts_start")
 def start_facts_10(call):
-    """Показать экран прогресса перед началом/продолжением обучения."""
+    """Показать экран прогресса 10 фактов."""
     bot.answer_callback_query(call.id)
     show_facts_progress(call)
+
+
 @bot.callback_query_handler(func=lambda call: call.data.startswith("fact10:start:"))
 def show_fact_by_id(call):
     """Показать конкретный факт по id (для кнопки 'Следующий факт')."""
@@ -1658,13 +1698,18 @@ def show_fact_step(call):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("fact10:quiz:"))
 def show_fact_quiz(call):
-    """Показать вопрос по факту."""
+    """Показать вопрос по факту и начислить Кристалл Знания за прочтение."""
     bot.answer_callback_query(call.id)
     fact_id = int(call.data.split(":")[2])
     fact = facts_10.get_fact_by_id(fact_id)
     
     if fact is None:
         return
+    
+    # Если факт ещё не отмечен как прочитанный — отмечаем и начисляем Кристалл
+    if not db.is_fact10_completed(call.from_user.id, fact_id):
+        db.mark_fact10_completed(call.from_user.id, fact_id)
+        db.add_knowledge_crystal(call.from_user.id)
     
     # Формируем текст: прогресс + вопрос
     progress_text = fact.get("progress", "")
@@ -1690,31 +1735,37 @@ def answer_fact_quiz(call):
     quiz = fact["quiz"]
     is_correct = answer_index == quiz["correct_index"]
     
-    # Отмечаем факт как пройденный и начисляем награды (только при правильном ответе)
-    if is_correct and not db.is_fact10_completed(call.from_user.id, fact_id):
-        db.mark_fact10_completed(call.from_user.id, fact_id)
-        db.reward_fact10(call.from_user.id, fact_id)
-        
-        badge_id = fact.get("badge_after")
-        badge_text = ""
-        if badge_id and badge_id in db.BADGE_TITLES:
-            if db.award_badge_once(call.from_user.id, badge_id):
-                badge_text = f"\n\n🏆 <b>Новый бейдж: «{db.BADGE_TITLES[badge_id]}»!</b>"
-    else:
-        badge_text = ""
+    badge_text = ""
+    if is_correct:
+        # Проверяем, начислены ли уже PZM за этот факт
+        conn = db.get_connection()
+        try:
+            row = conn.execute(
+                "SELECT 1 FROM pzm_ledger WHERE tg_id = ? AND reason = ?",
+                (call.from_user.id, f"fact10_{fact_id}")
+            ).fetchone()
+            
+            if row is None:  # PZM ещё не начислены
+                db.add_pzm(call.from_user.id, fact["reward_pzm"], f"fact10_{fact_id}")
+                
+                # Проверяем и выдаём бейдж
+                badge_id = fact.get("badge_after")
+                if badge_id and badge_id in db.BADGE_TITLES:
+                    if db.award_badge_once(call.from_user.id, badge_id):
+                        badge_text = f"\n\n🏆 <b>Новый бейдж: «{db.BADGE_TITLES[badge_id]}»!</b>"
+        finally:
+            conn.close()
     
     # Формируем текст результата
     if is_correct:
         explanation = quiz["correct_explanation"]
         result_text = (
-            f"✅ <b>Верно!</b> +10 PZM\n\n"
+            f"✅ <b>Верно!</b> +{fact['reward_pzm']} PZM\n\n"
             f"{explanation}{badge_text}"
         )
     else:
         explanation = quiz["wrong_explanations"][answer_index]
-        result_text = (
-            f"❌ <b>Неверно.</b>\n\n{explanation}"
-        )
+        result_text = f"❌ <b>Неверно.</b>\n\n{explanation}"
     
     # Определяем следующий факт
     completed = db.get_facts10_completed(call.from_user.id)
@@ -1772,62 +1823,127 @@ def show_balance(call):
     edit_or_send(call, text, markup)
 
 
+@bot.callback_query_handler(func=lambda call: call.data.startswith("fact10:review:"))
+def review_fact(call):
+    """Открыть пройденный факт в режиме чтения (с первого шага)."""
+    bot.answer_callback_query(call.id)
+    fact_id = int(call.data.split(":")[2])
+    fact = facts_10.get_fact_by_id(fact_id)
+    
+    if fact is None:
+        return
+    
+    text = facts_10.get_fact_step_text(fact, 0)
+    edit_or_send(call, text, fact_review_step_kb(fact_id, 0, len(fact["steps"])))
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("fact10:review_step:"))
+def review_fact_step(call):
+    """Показать следующий шаг в режиме чтения."""
+    bot.answer_callback_query(call.id)
+    parts = call.data.split(":")
+    fact_id = int(parts[2])
+    step_index = int(parts[3])
+    
+    fact = facts_10.get_fact_by_id(fact_id)
+    if fact is None:
+        return
+    
+    text = facts_10.get_fact_step_text(fact, step_index)
+    if text is None:
+        return
+    
+    edit_or_send(call, text, fact_review_step_kb(fact_id, step_index, len(fact["steps"])))
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("fact10:review_quiz:"))
+def review_fact_quiz(call):
+    """Показать вопрос в режиме чтения (без наград)."""
+    bot.answer_callback_query(call.id)
+    fact_id = int(call.data.split(":")[2])
+    fact = facts_10.get_fact_by_id(fact_id)
+    
+    if fact is None:
+        return
+    
+    question_text = f"❓ <b>{fact['quiz']['question']}</b>\n\n"
+    options_text = "\n".join(fact["quiz"]["options"])
+    full_text = f"{question_text}{options_text}"
+    
+    # Используем обычную клавиатуру с вариантами, но с пометкой "режим чтения"
+    markup = types.InlineKeyboardMarkup(row_width=4)
+    buttons = []
+    for i in range(len(fact["quiz"]["options"])):
+        buttons.append(
+            types.InlineKeyboardButton(
+                str(i + 1),
+                callback_data=f"fact10:review_ans:{fact_id}:{i}"
+            )
+        )
+    markup.add(*buttons)
+    markup.add(
+        types.InlineKeyboardButton("⬅️ К списку фактов", callback_data="academy:facts_start")
+    )
+    
+    edit_or_send(call, full_text, markup)
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("fact10:review_ans:"))
+def review_fact_answer(call):
+    """Обработать ответ в режиме чтения (без наград)."""
+    bot.answer_callback_query(call.id)
+    parts = call.data.split(":")
+    fact_id = int(parts[2])
+    answer_index = int(parts[3])
+    
+    fact = facts_10.get_fact_by_id(fact_id)
+    if fact is None:
+        return
+    
+    quiz = fact["quiz"]
+    is_correct = answer_index == quiz["correct_index"]
+    
+    if is_correct:
+        explanation = quiz["correct_explanation"]
+        # Убираем фразу "Переходим к следующему факту" — в режиме чтения она не нужна
+        explanation = explanation.replace("Переходим к следующему факту 👇", "").strip()
+        
+        result_text = (
+            f"✅ <b>Верно!</b>\n\n"
+            f"{explanation}\n\n"
+            f"<i>Вы уже получали награду за этот факт. Но отлично, что освежили знания!</i>"
+        )
+    else:
+        explanation = quiz["wrong_explanations"][answer_index]
+        result_text = f"❌ <b>Неверно.</b>\n\n{explanation}"
+    
+    edit_or_send(call, result_text, fact_review_result_kb(fact_id, is_correct))
+
+
 @bot.callback_query_handler(func=lambda call: call.data == "fact10:reset")
-def reset_facts_10(call):
-    """Сбросить прогресс по 10 фактам с проверкой баланса."""
+def reset_facts_progress(call):
+    """Сбросить прогресс фактов (только для админа)."""
     bot.answer_callback_query(call.id)
     
-    completed = db.get_facts10_completed(call.from_user.id)
-    facts_count = len(completed)
-    
-    if facts_count == 0:
-        bot.answer_callback_query(call.id, "У вас нет пройденных фактов для сброса", show_alert=True)
+    # Проверка прав админа
+    if call.from_user.id not in ADMIN_TG_IDS:
+        bot.answer_callback_query(call.id, "Эта функция только для администратора.", show_alert=True)
         return
     
-    pzm_to_deduct = facts_count * 10
-    crystals_to_deduct = facts_count
-    
-    # Проверяем баланс
-    current_balance = db.get_pzm_balance(call.from_user.id)
-    current_crystals = db.get_knowledge_crystals(call.from_user.id)
-    
-    if current_balance < pzm_to_deduct:
-        bot.answer_callback_query(
-            call.id,
-            f"❌ Недостаточно PZM для сброса прогресса.\n\n"
-            f"Нужно: {pzm_to_deduct} PZM\n"
-            f"У вас: {current_balance} PZM\n\n"
-            f"Пройдите факты заново, чтобы накопить монеты.",
-            show_alert=True
-        )
-        return
-    
-    if current_crystals < crystals_to_deduct:
-        bot.answer_callback_query(
-            call.id,
-            "❌ Недостаточно Кристаллов Знания для сброса",
-            show_alert=True
-        )
-        return
-    
-    # Сбрасываем прогресс
+    # Сбрасываем прогресс фактов + кристаллы + записи в ledger
     conn = db.get_connection()
     try:
         conn.execute("DELETE FROM fact10_progress WHERE tg_id = ?", (call.from_user.id,))
+        conn.execute("DELETE FROM pzm_ledger WHERE tg_id = ? AND reason LIKE 'fact10_%'", (call.from_user.id,))
         conn.execute(
-            "UPDATE users SET pzm = pzm - ?, knowledge_crystals = knowledge_crystals - ?, updated_at = datetime('now') WHERE tg_id = ?",
-            (pzm_to_deduct, crystals_to_deduct, call.from_user.id)
+            "UPDATE users SET knowledge_crystals = 0, updated_at = datetime('now') WHERE tg_id = ?",
+            (call.from_user.id,)
         )
-        if pzm_to_deduct > 0:
-            conn.execute(
-                "INSERT INTO pzm_ledger (tg_id, amount, reason) VALUES (?, ?, ?)",
-                (call.from_user.id, -pzm_to_deduct, "facts_reset")
-            )
         conn.commit()
     finally:
         conn.close()
     
-    bot.answer_callback_query(call.id, "✅ Прогресс сброшен", show_alert=True)
+    bot.answer_callback_query(call.id, "✅ Прогресс фактов и кристаллы сброшены!", show_alert=True)
     show_facts_progress(call)
 
 
@@ -1861,4 +1977,5 @@ if __name__ == "__main__":
         types.BotCommand("test", "Пройти финальный тест"),
     ])
     
-    bot.infinity_polling()
+    bot.infinity_polling(timeout=60, long_polling_timeout=60)
+
