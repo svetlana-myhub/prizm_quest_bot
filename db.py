@@ -641,6 +641,7 @@ def reset_user_progress(tg_id):
         conn.execute("DELETE FROM user_badges WHERE tg_id = ?", (tg_id,))
         conn.execute("DELETE FROM pzm_ledger WHERE tg_id = ?", (tg_id,))
         conn.execute("DELETE FROM fact10_progress WHERE tg_id = ?", (tg_id,))
+        conn.commit()
     finally:
         conn.close()
 
