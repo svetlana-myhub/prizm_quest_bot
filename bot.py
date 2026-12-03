@@ -1737,24 +1737,18 @@ def answer_fact_quiz(call):
     
     badge_text = ""
     if is_correct:
-        # Проверяем, начислены ли уже PZM за этот факт
-        conn = db.get_connection()
-        try:
-            row = conn.execute(
-                "SELECT 1 FROM pzm_ledger WHERE tg_id = ? AND reason = ?",
-                (call.from_user.id, f"fact10_{fact_id}")
-            ).fetchone()
+        # Проверяем, начислены ли уже PZM за этот факт (через ledger)
+        pzm_rewarded = db.is_fact10_pzm_rewarded(call.from_user.id, fact_id)
+        
+        if not pzm_rewarded:
+            # PZM ещё не начислены — начисляем
+            db.add_pzm(call.from_user.id, fact["reward_pzm"], f"fact10_{fact_id}")
             
-            if row is None:  # PZM ещё не начислены
-                db.add_pzm(call.from_user.id, fact["reward_pzm"], f"fact10_{fact_id}")
-                
-                # Проверяем и выдаём бейдж
-                badge_id = fact.get("badge_after")
-                if badge_id and badge_id in db.BADGE_TITLES:
-                    if db.award_badge_once(call.from_user.id, badge_id):
-                        badge_text = f"\n\n🏆 <b>Новый бейдж: «{db.BADGE_TITLES[badge_id]}»!</b>"
-        finally:
-            conn.close()
+            # Проверяем и выдаём бейдж
+            badge_id = fact.get("badge_after")
+            if badge_id and badge_id in db.BADGE_TITLES:
+                if db.award_badge_once(call.from_user.id, badge_id):
+                    badge_text = f"\n\n🏆 <b>Новый бейдж: «{db.BADGE_TITLES[badge_id]}»!</b>"
     
     # Формируем текст результата
     if is_correct:
@@ -1825,7 +1819,7 @@ def show_balance(call):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("fact10:review:"))
 def review_fact(call):
-    """Открыть пройденный факт в режиме чтения (с первого шага)."""
+    """Открыть пройденный факт. Если PZM не получены — показать вопрос с начислением."""
     bot.answer_callback_query(call.id)
     fact_id = int(call.data.split(":")[2])
     fact = facts_10.get_fact_by_id(fact_id)
@@ -1833,8 +1827,20 @@ def review_fact(call):
     if fact is None:
         return
     
-    text = facts_10.get_fact_step_text(fact, 0)
-    edit_or_send(call, text, fact_review_step_kb(fact_id, 0, len(fact["steps"])))
+    # Проверяем, получены ли PZM за этот факт
+    pzm_rewarded = db.is_fact10_pzm_rewarded(call.from_user.id, fact_id)
+    
+    if not pzm_rewarded:
+        # PZM не получены — показываем обычный вопрос с начислением
+        progress_text = fact.get("progress", "")
+        question_text = f"❓ <b>{fact['quiz']['question']}</b>\n\n"
+        options_text = "\n".join(fact["quiz"]["options"])
+        full_text = f"{progress_text}\n\n{question_text}{options_text}"
+        edit_or_send(call, full_text, fact_quiz_kb(fact_id, len(fact["quiz"]["options"])))
+    else:
+        # PZM уже получены — режим чтения
+        text = facts_10.get_fact_step_text(fact, 0)
+        edit_or_send(call, text, fact_review_step_kb(fact_id, 0, len(fact["steps"])))
 
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("fact10:review_step:"))

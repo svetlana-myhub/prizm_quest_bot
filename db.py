@@ -1278,6 +1278,19 @@ def reward_fact10(tg_id, fact_id):
     add_pzm(tg_id, 10, f"fact10_{fact_id}")
 
 
+def is_fact10_pzm_rewarded(tg_id, fact_id):
+    """Проверить, начислены ли PZM за факт."""
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT 1 FROM pzm_ledger WHERE tg_id = ? AND reason = ?",
+            (tg_id, f"fact10_{fact_id}")
+        ).fetchone()
+        return row is not None
+    finally:
+        conn.close()
+
+
 # ==============================================================================
 # НАЗВАНИЯ БЕЙДЖЕЙ
 # ==============================================================================
