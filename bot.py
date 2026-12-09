@@ -9,6 +9,8 @@ from telebot import types
 from config import BOT_TOKEN, ADMIN_TG_IDS
 import db
 from content import facts_10
+from content import quest_intro
+
 from keyboards import (
     level_kb,
     main_menu_kb,
@@ -628,7 +630,7 @@ def start_old_quest(call):
         edit_or_send(call, format_step(step), step_start_kb(step))
 
 
-@bot.callback_query_handler(func=lambda call: call.data.startswith("quest:"))
+@bot.callback_query_handler(func=lambda call: call.data.startswith("quest:step"))
 def quest_flow(call):
     parts = call.data.split(":")
     action = parts[1]
@@ -1632,7 +1634,13 @@ def show_facts_progress(call):
             continue
         
         markup.add(types.InlineKeyboardButton(button_text, callback_data=callback))
-    
+
+        # Кнопка перехода к квесту (если пройдено >= 3 фактов)
+    if len(completed) >= 3:
+        markup.add(
+            types.InlineKeyboardButton("💳 Кошелёк Prizm", callback_data="quest:intro_start")
+        )
+
     # Кнопка для получения артефакта, если все факты пройдены
     if len(completed) == 10:  # Артефакт только после всех 10 фактов
         markup.add(
@@ -1771,7 +1779,9 @@ def answer_fact_quiz(call):
     
     next_fact_id = next_fact["id"] if next_fact else None
     
-    edit_or_send(call, result_text, fact_result_kb(fact_id, is_correct, next_fact_id))
+    # Клавиатура (кнопка "Узнать о кошельке" уже добавлена внутри fact_result_kb)
+    keyboard = fact_result_kb(fact_id, is_correct, next_fact_id)
+    edit_or_send(call, result_text, keyboard)
 
 
 @bot.callback_query_handler(func=lambda call: call.data == "fact10:all_done")
@@ -1953,6 +1963,120 @@ def reset_facts_progress(call):
     show_facts_progress(call)
 
 
+@bot.callback_query_handler(func=lambda call: call.data == "academy:quest")
+def academy_quest(call):
+    """Перенаправление с кнопки Квест в Академии на intro к квесту."""
+    bot.answer_callback_query(call.id)
+    quest_intro_start(call)
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "quest:intro_start")
+def quest_intro_start(call):
+    """Показать первый экран введения в квест (после 3-го факта)."""
+    print(f"✅ quest_intro_start вызван! call.data = {call.data}")
+    bot.answer_callback_query(call.id)
+    
+    text = quest_intro.SCREENS["intro_start"]["text"]
+    
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(
+        types.InlineKeyboardButton("Далее ➡️", callback_data="quest:intro_screen:wallet_video")
+    )
+    markup.add(
+        types.InlineKeyboardButton("⬅️ Назад к фактам", callback_data="academy:facts_start")
+    )
+    
+    print(f"📤 Отправляем текст: {text[:50]}...")
+    edit_or_send(call, text, markup)
+    print(f"✅ Готово!")
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("quest:intro_screen:"))
+def quest_intro_screen(call):
+    """Показать экран введения в квест."""
+    bot.answer_callback_query(call.id)
+    screen_id = call.data.split(":")[2]
+    screen = quest_intro.get_screen(screen_id)
+    
+    if screen is None:
+        return
+    
+    # Создаем клавиатуру
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    
+    if screen["next_screen"]:
+        markup.add(
+            types.InlineKeyboardButton(
+                screen["next_button"],
+                callback_data=f"quest:intro_screen:{screen['next_screen']}"
+            )
+        )
+    else:
+        markup.add(
+            types.InlineKeyboardButton(screen["next_button"], callback_data="quest:step1_create")
+        )
+    
+    markup.add(
+        types.InlineKeyboardButton("⬅️ К списку фактов", callback_data="academy:facts_start")
+    )
+
+    if screen["type"] == "video":
+        import os
+        video_path = screen["video_path"]
+        
+        if not os.path.exists(video_path):
+            edit_or_send(call, "⚠️ Видео временно недоступно. Попробуйте позже.", markup)
+            return
+        
+        try:
+            with open(video_path, "rb") as video:
+                bot.send_video(
+                    chat_id=call.message.chat.id,
+                    video=video,
+                    caption=screen["text"],
+                    parse_mode="HTML",
+                    reply_markup=markup
+                )
+        except Exception as e:
+            # 1. Отправляем полезный текст, чтобы не терять контент
+            try:
+                bot.send_message(
+                    chat_id=call.message.chat.id,
+                    text=screen["text"],
+                    parse_mode="HTML",
+                    reply_markup=markup  # Кнопка "Далее" из основного сценария
+                )
+            except Exception:
+                # На случай, если HTML-теги вызовут ошибку, отправляем чистый текст
+                bot.send_message(call.message.chat.id, screen["text"])
+
+            # 2. Отправляем небольшое предупреждение и кнопки управления видео
+            warning_text = (
+                "📡 <i>Не удалось загрузить видео из-за сбоя связи. "
+                "Текст выше содержит всю важную информацию!</i>\n\n"
+                "Что делаем дальше? 👇"
+            )
+            
+            retry_markup = types.InlineKeyboardMarkup(row_width=1)
+            retry_markup.add(
+                types.InlineKeyboardButton(
+                    "🔄 Попробовать загрузить видео ещё раз",
+                    callback_data=f"quest:intro_screen:{screen_id}"
+                )
+            )
+            retry_markup.add(
+                types.InlineKeyboardButton(
+                    "➡️ Далее (без видео)",
+                    callback_data=f"quest:intro_screen:{screen['next_screen']}" if screen['next_screen'] else "quest:step1_create"
+                )
+            )
+            
+            bot.send_message(call.message.chat.id, warning_text, reply_markup=retry_markup)
+            print(f"⚠️ Ошибка загрузки видео: {e}")
+    else:
+        edit_or_send(call, screen["text"], markup)
+
+
 # Заглушки для кнопок, которые пока не реализованы
 @bot.callback_query_handler(func=lambda call: call.data in (
     "academy:quest",
@@ -1984,4 +2108,17 @@ if __name__ == "__main__":
     ])
     
     bot.infinity_polling(timeout=60, long_polling_timeout=60)
+
+
+@bot.message_handler(content_types=['video'])
+def get_video_file_id(message):
+    """Временная функция: получить file_id загруженного видео."""
+    file_id = message.video.file_id
+    print(f"🎬 VIDEO FILE_ID: {file_id}")
+    bot.send_message(
+        message.chat.id,
+        f"✅ file_id сохранён в терминале:\n\n<code>{file_id}</code>",
+        parse_mode="HTML"
+    )
+
 

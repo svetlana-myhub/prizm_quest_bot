@@ -511,7 +511,7 @@ def start_kb():
     """Кнопка СТАРТ (ведет к началу или продолжению 10 фактов)."""
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.add(
-        types.InlineKeyboardButton("🟢 Начать обучение", callback_data="academy:facts_start"),
+        types.InlineKeyboardButton("🚀 Начать обучение", callback_data="academy:facts_start"),
         types.InlineKeyboardButton("⬅️ Назад", callback_data="menu:home"),
     )
     return markup
@@ -598,7 +598,18 @@ def fact_quiz_kb(fact_id, options_count=4):
 def fact_result_kb(fact_id, is_correct, next_fact_id=None):
     """Клавиатура после ответа на вопрос."""
     markup = types.InlineKeyboardMarkup(row_width=1)
+    
     if is_correct:
+        # Если ответ правильный и это 3-й факт — добавляем кнопку перехода к квесту ПЕРВОЙ
+        if fact_id == 3:
+            markup.add(
+                types.InlineKeyboardButton(
+                    "🎥 Узнать о кошельке",
+                    callback_data="quest:intro_start"
+                )
+            )
+        
+        # Кнопка следующего факта или завершения
         if next_fact_id:
             markup.add(
                 types.InlineKeyboardButton(
@@ -614,12 +625,14 @@ def fact_result_kb(fact_id, is_correct, next_fact_id=None):
                 )
             )
     else:
+        # Если ответ неверный — кнопка "Попробовать ещё раз"
         markup.add(
             types.InlineKeyboardButton(
                 "🔄 Попробовать ещё раз",
                 callback_data=f"fact10:quiz:{fact_id}"
             )
         )
+    
     markup.add(
         types.InlineKeyboardButton("🏠 Главное меню", callback_data="menu:home")
     )
