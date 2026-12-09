@@ -19,7 +19,9 @@ SCREENS = {
     # 2. Видео + текст
     "wallet_video": {
         "type": "video",
-        "video_path": "media/wallet_intro_small.mp4",
+        #"video_path": "media/wallet_intro_small.mp4",
+        "video_path": "media/wallet_intro.mp4",
+        "file_id": "BAACAgIAAxkDAAIBlGsY7aC27BnmoeL4CrdJzJuLb7bVAAIqrQACXK_JSN0l7qMpZuTAPQQ",  # ← СЮДА
         "text": (
             "💎 <b>Кошелёк с секретными функциями</b>\n\n"
             "Кошелёк PRIZM — это не просто приложение для хранения монет, "

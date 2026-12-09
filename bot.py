@@ -2021,36 +2021,46 @@ def quest_intro_screen(call):
     )
 
     if screen["type"] == "video":
-        import os
-        video_path = screen["video_path"]
-        
-        if not os.path.exists(video_path):
-            edit_or_send(call, "⚠️ Видео временно недоступно. Попробуйте позже.", markup)
-            return
-        
         try:
-            with open(video_path, "rb") as video:
+            # 1. Сначала пробуем отправить через file_id (это мгновенно)
+            file_id = screen.get("file_id")
+            
+            if file_id:
                 bot.send_video(
                     chat_id=call.message.chat.id,
-                    video=video,
+                    video=file_id,
                     caption=screen["text"],
                     parse_mode="HTML",
                     reply_markup=markup
                 )
+            else:
+                # 2. Если file_id нет в базе, грузим с диска (резервный вариант)
+                import os
+                video_path = screen["video_path"]
+                if not os.path.exists(video_path):
+                    raise FileNotFoundError("Видео не найдено на диске")
+                
+                with open(video_path, "rb") as video:
+                    bot.send_video(
+                        chat_id=call.message.chat.id,
+                        video=video,
+                        caption=screen["text"],
+                        parse_mode="HTML",
+                        reply_markup=markup
+                    )
+                    
         except Exception as e:
-            # 1. Отправляем полезный текст, чтобы не терять контент
+            # 3. Если Telegram снова "тупит" и видео не грузится, не теряем текст!
             try:
                 bot.send_message(
                     chat_id=call.message.chat.id,
                     text=screen["text"],
                     parse_mode="HTML",
-                    reply_markup=markup  # Кнопка "Далее" из основного сценария
+                    reply_markup=markup
                 )
             except Exception:
-                # На случай, если HTML-теги вызовут ошибку, отправляем чистый текст
                 bot.send_message(call.message.chat.id, screen["text"])
 
-            # 2. Отправляем небольшое предупреждение и кнопки управления видео
             warning_text = (
                 "📡 <i>Не удалось загрузить видео из-за сбоя связи. "
                 "Текст выше содержит всю важную информацию!</i>\n\n"
