@@ -158,6 +158,17 @@ def init_db():
     conn = get_connection()
     try:
         conn.executescript(SCHEMA)
+
+        # Таблица для этапов нового Квеста (не путать со старым quest_progress!)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS quest_steps_progress (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tg_id INTEGER NOT NULL,
+                step_id INTEGER NOT NULL,
+                completed_at TEXT NOT NULL DEFAULT (datetime('now')),
+                UNIQUE(tg_id, step_id)
+            )
+        """)
         
         # Добавляем новые колонки для старых баз
         new_columns = [
@@ -641,6 +652,7 @@ def reset_user_progress(tg_id):
         conn.execute("DELETE FROM user_badges WHERE tg_id = ?", (tg_id,))
         conn.execute("DELETE FROM pzm_ledger WHERE tg_id = ?", (tg_id,))
         conn.execute("DELETE FROM fact10_progress WHERE tg_id = ?", (tg_id,))
+        conn.execute("DELETE FROM quest_steps_progress WHERE tg_id = ?", (tg_id,))
         conn.commit()
     finally:
         conn.close()
@@ -1287,6 +1299,32 @@ def is_fact10_pzm_rewarded(tg_id, fact_id):
             (tg_id, f"fact10_{fact_id}")
         ).fetchone()
         return row is not None
+    finally:
+        conn.close()
+
+
+def is_quest_step_completed(tg_id, step_id):
+    """Проверить, пройден ли этап квеста."""
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT 1 FROM quest_steps_progress WHERE tg_id = ? AND step_id = ?",
+            (tg_id, step_id)
+        ).fetchone()
+        return row is not None
+    finally:
+        conn.close()
+
+
+def mark_quest_step_completed(tg_id, step_id):
+    """Отметить этап квеста как пройденный."""
+    conn = get_connection()
+    try:
+        conn.execute(
+            "INSERT OR IGNORE INTO quest_steps_progress (tg_id, step_id, completed_at) VALUES (?, ?, datetime('now'))",
+            (tg_id, step_id)
+        )
+        conn.commit()
     finally:
         conn.close()
 

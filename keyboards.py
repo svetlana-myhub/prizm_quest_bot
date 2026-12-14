@@ -707,4 +707,51 @@ def fact_review_result_kb(fact_id, is_correct):
     return markup
 
 
+def quest_step_kb(step_id, buttons, show_warning=False):
+    """Клавиатура для этапа квеста с кнопками-ссылками."""
+    markup = types.InlineKeyboardMarkup(row_width=2)
+    
+    # Добавляем кнопки парами (по 2 в ряд)
+    for i in range(0, len(buttons) - 1, 2):
+        btn1 = types.InlineKeyboardButton(buttons[i]["text"], url=buttons[i]["url"])
+        btn2 = types.InlineKeyboardButton(buttons[i + 1]["text"], url=buttons[i + 1]["url"])
+        markup.add(btn1, btn2)
+    
+    # Если осталось нечётное количество - добавляем последнюю кнопку на всю ширину
+    if len(buttons) % 2 != 0:
+        last_btn = buttons[-1]
+        markup.add(types.InlineKeyboardButton(last_btn["text"], url=last_btn["url"]))
+    
+    # Кнопка подтверждения
+    markup.add(
+        types.InlineKeyboardButton(
+            "✅ Я создал кошелёк",
+            callback_data=f"new_quest:step_complete:{step_id}"
+        )
+    )
+    
+    # Кнопка предупреждения (если нужно показать)
+    if show_warning:
+        markup.add(
+            types.InlineKeyboardButton(
+                "⚠️ Важное примечание",
+                callback_data=f"new_quest:step_warning:{step_id}"
+            )
+        )
+    
+    markup.add(
+        types.InlineKeyboardButton("⬅️ Назад", callback_data="academy:quest")
+    )
+    
+    return markup
+
+
+def quest_step_warning_kb(step_id):
+    """Клавиатура после показа предупреждения."""
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(
+        types.InlineKeyboardButton("⬅️ Назад к этапу", callback_data=f"new_quest:step_show:{step_id}")
+    )
+    return markup
+
 

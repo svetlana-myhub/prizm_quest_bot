@@ -10,6 +10,8 @@ from config import BOT_TOKEN, ADMIN_TG_IDS
 import db
 from content import facts_10
 from content import quest_intro
+from content import quest_steps
+
 
 from keyboards import (
     level_kb,
@@ -53,6 +55,8 @@ from keyboards import (
     fact_step_kb,
     fact_quiz_kb,
     fact_result_kb,
+    quest_step_kb,
+    quest_step_warning_kb,
 )
 from texts import (
     DISCLAIMER,
@@ -1585,9 +1589,13 @@ def show_facts_progress(call):
     facts_filled = "💎" * len(completed)
     facts_empty = "🤍" * (total - len(completed))
     
-    # Квест (пока заглушка)
+    # Считаем пройденные этапы квеста
     quest_progress = 0
-    quest_filled = "🟣" * quest_progress
+    for step_id in range(1, 6):
+        if db.is_quest_step_completed(call.from_user.id, step_id):
+            quest_progress += 1
+    
+    quest_filled = "💜" * quest_progress
     quest_empty = "🤍" * (5 - quest_progress)
     
     # Бейджи
@@ -1635,11 +1643,22 @@ def show_facts_progress(call):
         
         markup.add(types.InlineKeyboardButton(button_text, callback_data=callback))
 
-        # Кнопка перехода к квесту (если пройдено >= 3 фактов)
+    # Кнопка перехода к квесту (если пройдено >= 3 фактов)
     if len(completed) >= 3:
         markup.add(
             types.InlineKeyboardButton("💳 Кошелёк Prizm", callback_data="quest:intro_start")
         )
+        
+        # Кнопка Этапа 1 Квеста
+        quest_step_1_completed = db.is_quest_step_completed(call.from_user.id, 1)
+        if quest_step_1_completed:
+            markup.add(
+                types.InlineKeyboardButton("✅ Этап 1: Создание кошелька", callback_data="new_quest:step_show:1")
+            )
+        else:
+            markup.add(
+                types.InlineKeyboardButton("🚀 Создать кошелёк", callback_data="new_quest:step_show:1")
+            )
 
     # Кнопка для получения артефакта, если все факты пройдены
     if len(completed) == 10:  # Артефакт только после всех 10 фактов
@@ -1963,13 +1982,6 @@ def reset_facts_progress(call):
     show_facts_progress(call)
 
 
-@bot.callback_query_handler(func=lambda call: call.data == "academy:quest")
-def academy_quest(call):
-    """Перенаправление с кнопки Квест в Академии на intro к квесту."""
-    bot.answer_callback_query(call.id)
-    quest_intro_start(call)
-
-
 @bot.callback_query_handler(func=lambda call: call.data == "quest:intro_start")
 def quest_intro_start(call):
     """Показать первый экран введения в квест (после 3-го факта)."""
@@ -2005,20 +2017,26 @@ def quest_intro_screen(call):
     markup = types.InlineKeyboardMarkup(row_width=1)
     
     if screen["next_screen"]:
-        markup.add(
-            types.InlineKeyboardButton(
-                screen["next_button"],
-                callback_data=f"quest:intro_screen:{screen['next_screen']}"
+        if screen["next_screen"].startswith("new_quest:"):
+            # Прямой переход к этапу квеста
+            markup.add(
+                types.InlineKeyboardButton(
+                    screen["next_button"],
+                    callback_data=screen["next_screen"]
+                )
             )
-        )
+        else:
+            markup.add(
+                types.InlineKeyboardButton(
+                    screen["next_button"],
+                    callback_data=f"quest:intro_screen:{screen['next_screen']}"
+                )
+            )
     else:
+        # Конец intro — переход к Этапу 1 Квеста
         markup.add(
-            types.InlineKeyboardButton(screen["next_button"], callback_data="quest:step1_create")
+            types.InlineKeyboardButton(screen["next_button"], callback_data="new_quest:step_show:1")
         )
-    
-    markup.add(
-        types.InlineKeyboardButton("⬅️ К списку фактов", callback_data="academy:facts_start")
-    )
 
     if screen["type"] == "video":
         try:
@@ -2085,6 +2103,204 @@ def quest_intro_screen(call):
             print(f"⚠️ Ошибка загрузки видео: {e}")
     else:
         edit_or_send(call, screen["text"], markup)
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step_show:"))
+def quest_step_show(call):
+    """Показать этап квеста."""
+    bot.answer_callback_query(call.id)
+    step_id = int(call.data.split(":")[2])
+    step = quest_steps.get_step(step_id)
+    
+    if step is None:
+        edit_or_send(call, "Этап не найден.", back_menu_kb("academy:quest"))
+        return
+    
+    # Проверяем, пройден ли этап
+    is_completed = db.is_quest_step_completed(call.from_user.id, step_id)
+    
+    if is_completed:
+        # Если уже пройден - показываем текст без кнопки подтверждения
+        text = f"{step['text']}\n\n<i>✅ Этот этап уже пройден.</i>"
+        markup = types.InlineKeyboardMarkup(row_width=2)
+        
+        for i in range(0, len(step["buttons"]) - 1, 2):
+            btn1 = types.InlineKeyboardButton(step["buttons"][i]["text"], url=step["buttons"][i]["url"])
+            btn2 = types.InlineKeyboardButton(step["buttons"][i + 1]["text"], url=step["buttons"][i + 1]["url"])
+            markup.add(btn1, btn2)
+        
+        if len(step["buttons"]) % 2 != 0:
+            last_btn = step["buttons"][-1]
+            markup.add(types.InlineKeyboardButton(last_btn["text"], url=last_btn["url"]))
+        
+        markup.add(
+            types.InlineKeyboardButton("⬅️ Назад", callback_data="academy:quest")
+        )
+        
+        edit_or_send(call, text, markup)
+    else:
+        # Если не пройден - показываем полный текст с кнопками
+        edit_or_send(call, step["text"], quest_step_kb(step_id, step["buttons"], show_warning=True))
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step_warning:"))
+def quest_step_warning(call):
+    """Показать предупреждение о мультиаккаунтах."""
+    bot.answer_callback_query(call.id)
+    step_id = int(call.data.split(":")[2])
+    step = quest_steps.get_step(step_id)
+    
+    if step is None:
+        return
+    
+    warning_text = step.get("warning", "Предупреждение не найдено.")
+    edit_or_send(call, warning_text, quest_step_warning_kb(step_id))
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step_complete:"))
+def quest_step_complete(call):
+    """Отметить этап как пройденный и начислить награду."""
+    bot.answer_callback_query(call.id)
+    step_id = int(call.data.split(":")[2])
+    step = quest_steps.get_step(step_id)
+    
+    if step is None:
+        return
+    
+    # Проверяем, не пройден ли уже
+    if db.is_quest_step_completed(call.from_user.id, step_id):
+        bot.answer_callback_query(call.id, "Этот этап уже пройден!", show_alert=True)
+        return
+    
+    # Отмечаем как пройденный
+    db.mark_quest_step_completed(call.from_user.id, step_id)
+    
+    # Начисляем награду
+    db.add_pzm(call.from_user.id, step["reward_pzm"], f"quest_step_{step_id}")
+    
+    # Показываем результат
+    result_text = (
+        f"✅ <b>Этап {step_id} пройден!</b>\n\n"
+        f"🎁 Вам начислено <b>+{step['reward_pzm']} PZM</b>\n\n"
+        f"Теперь вы можете перейти к следующему этапу."
+    )
+    
+    # Определяем следующий этап
+    next_step_id = step_id + 1
+    next_step = quest_steps.get_step(next_step_id)
+    
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    if next_step:
+        markup.add(
+            types.InlineKeyboardButton(
+                f"➡️ Этап {next_step_id}: {next_step['title']}",
+                callback_data=f"new_quest:step_show:{next_step_id}"
+            )
+        )
+    else:
+        markup.add(
+            types.InlineKeyboardButton("🎉 Квест завершён!", callback_data="quest:all_done")
+        )
+    
+    markup.add(
+        types.InlineKeyboardButton("📋 К списку этапов", callback_data="academy:quest")
+    )
+    
+    edit_or_send(call, result_text, markup)
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "academy:quest")
+def academy_quest(call):
+    """Показать экран Квеста с мотивирующим текстом."""
+    bot.answer_callback_query(call.id)
+    
+    all_steps = quest_steps.get_all_steps()
+    total_steps = 5
+    
+    # Считаем пройденные этапы
+    quest_progress = 0
+    for step_id in range(1, total_steps + 1):
+        if db.is_quest_step_completed(call.from_user.id, step_id):
+            quest_progress += 1
+    
+    # Прогресс-бар
+    quest_filled = "💜" * quest_progress
+    quest_empty = "🤍" * (total_steps - quest_progress)
+    
+    # Считаем общую награду
+    total_reward = sum(s['reward_pzm'] for s in all_steps.values())
+    
+    # Формируем текст
+    text = (
+        "<b>Начните свой путь в мир PRIZM совершенно без риска</b> 💜\n\n"
+        "Мы проведем вас по шагам и поможем сделать владение монетами безопасным и осознанным.\n\n"
+        "Для полного понимания обязательно изучите <b>10 уникальных фактов о PRIZM</b> — там основа простыми словами. "
+        "А здесь вас ждёт практика: короткий Квест из 5 шагов.\n\n"
+        "🔹 Вы создадите личный кошелёк, активируете его и запустите Парамайнинг 💸\n"
+        "🔹 Научитесь безопасно покупать и выводить монеты.\n"
+        "🔹 В финале получите ценный подарок — <b>1100 PZM</b> 🎁\n\n"
+        f"Ваш прогресс: <b>{quest_progress}/{total_steps}</b>\n"
+        f"{quest_filled}{quest_empty}\n\n"
+        "Прочтите важное примечание и начнем с кошелька 👇"
+    )
+    
+    # Клавиатура
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    
+    # Кнопка предупреждения (берём текст из этапа 1)
+    step_1 = quest_steps.get_step(1)
+    if step_1 and "warning" in step_1:
+        markup.add(
+            types.InlineKeyboardButton(
+                "⚠️ Важное примечание",
+                callback_data="quest:show_warning"
+            )
+        )
+    
+    # Кнопки этапов
+    for step_id, step in all_steps.items():
+        is_completed = db.is_quest_step_completed(call.from_user.id, step_id)
+        if is_completed:
+            markup.add(
+                types.InlineKeyboardButton(
+                    f"✅ Этап {step_id}: {step['title']}",
+                    callback_data=f"new_quest:step_show:{step_id}"
+                )
+            )
+        else:
+            markup.add(
+                types.InlineKeyboardButton(
+                    f"➡️ Этап {step_id}: {step['title']}",
+                    callback_data=f"new_quest:step_show:{step_id}"
+                )
+            )
+    
+    markup.add(
+        types.InlineKeyboardButton("⬅️ Назад", callback_data="menu:home")
+    )
+    
+    edit_or_send(call, text, markup)
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "quest:show_warning")
+def quest_show_warning(call):
+    """Показать общее предупреждение о мультиаккаунтах."""
+    bot.answer_callback_query(call.id)
+    
+    # Берём текст предупреждения из этапа 1
+    step_1 = quest_steps.get_step(1)
+    if step_1 is None or "warning" not in step_1:
+        bot.answer_callback_query(call.id, "Предупреждение не найдено", show_alert=True)
+        return
+    
+    warning_text = step_1["warning"]
+    
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(
+        types.InlineKeyboardButton("⬅️ Назад к Квесту", callback_data="academy:quest")
+    )
+    
+    edit_or_send(call, warning_text, markup)
 
 
 # Заглушки для кнопок, которые пока не реализованы
