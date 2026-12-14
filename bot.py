@@ -55,8 +55,9 @@ from keyboards import (
     fact_step_kb,
     fact_quiz_kb,
     fact_result_kb,
-    quest_step_kb,
     quest_step_warning_kb,
+    quest_step_choice_kb,
+    quest_step_guide_kb,
 )
 from texts import (
     DISCLAIMER,
@@ -2016,33 +2017,39 @@ def quest_intro_screen(call):
     # Создаем клавиатуру
     markup = types.InlineKeyboardMarkup(row_width=1)
     
+    # Кнопка "Далее" или "Создать кошелёк"
     if screen["next_screen"]:
-        if screen["next_screen"].startswith("new_quest:"):
-            # Прямой переход к этапу квеста
-            markup.add(
-                types.InlineKeyboardButton(
-                    screen["next_button"],
-                    callback_data=screen["next_screen"]
-                )
+        markup.add(
+            types.InlineKeyboardButton(
+                screen["next_button"],
+                callback_data=f"quest:intro_screen:{screen['next_screen']}"
             )
-        else:
-            markup.add(
-                types.InlineKeyboardButton(
-                    screen["next_button"],
-                    callback_data=f"quest:intro_screen:{screen['next_screen']}"
-                )
-            )
+        )
     else:
         # Конец intro — переход к Этапу 1 Квеста
         markup.add(
             types.InlineKeyboardButton(screen["next_button"], callback_data="new_quest:step_show:1")
         )
-
+    
+    # Кнопка "Назад" (если есть предыдущий экран)
+    prev_screen = screen.get("prev_screen")
+    if prev_screen:
+        markup.add(
+            types.InlineKeyboardButton(
+                "⬅️ Назад",
+                callback_data=f"quest:intro_screen:{prev_screen}"
+            )
+        )
+    else:
+        # Первый экран — кнопка ведёт к списку фактов
+        markup.add(
+            types.InlineKeyboardButton("⬅️ К списку фактов", callback_data="academy:facts_start")
+        )
+    
+    # Отправка контента
     if screen["type"] == "video":
         try:
-            # 1. Сначала пробуем отправить через file_id (это мгновенно)
             file_id = screen.get("file_id")
-            
             if file_id:
                 bot.send_video(
                     chat_id=call.message.chat.id,
@@ -2052,12 +2059,10 @@ def quest_intro_screen(call):
                     reply_markup=markup
                 )
             else:
-                # 2. Если file_id нет в базе, грузим с диска (резервный вариант)
                 import os
                 video_path = screen["video_path"]
                 if not os.path.exists(video_path):
-                    raise FileNotFoundError("Видео не найдено на диске")
-                
+                    raise FileNotFoundError("Видео не найдено")
                 with open(video_path, "rb") as video:
                     bot.send_video(
                         chat_id=call.message.chat.id,
@@ -2066,9 +2071,7 @@ def quest_intro_screen(call):
                         parse_mode="HTML",
                         reply_markup=markup
                     )
-                    
         except Exception as e:
-            # 3. Если Telegram снова "тупит" и видео не грузится, не теряем текст!
             try:
                 bot.send_message(
                     chat_id=call.message.chat.id,
@@ -2078,7 +2081,7 @@ def quest_intro_screen(call):
                 )
             except Exception:
                 bot.send_message(call.message.chat.id, screen["text"])
-
+            
             warning_text = (
                 "📡 <i>Не удалось загрузить видео из-за сбоя связи. "
                 "Текст выше содержит всю важную информацию!</i>\n\n"
@@ -2095,7 +2098,7 @@ def quest_intro_screen(call):
             retry_markup.add(
                 types.InlineKeyboardButton(
                     "➡️ Далее (без видео)",
-                    callback_data=f"quest:intro_screen:{screen['next_screen']}" if screen['next_screen'] else "quest:step1_create"
+                    callback_data=f"quest:intro_screen:{screen['next_screen']}" if screen['next_screen'] else "new_quest:step_show:1"
                 )
             )
             
@@ -2107,7 +2110,7 @@ def quest_intro_screen(call):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step_show:"))
 def quest_step_show(call):
-    """Показать этап квеста."""
+    """Показать этап квеста (экран выбора способа)."""
     bot.answer_callback_query(call.id)
     step_id = int(call.data.split(":")[2])
     step = quest_steps.get_step(step_id)
@@ -2116,51 +2119,92 @@ def quest_step_show(call):
         edit_or_send(call, "Этап не найден.", back_menu_kb("academy:quest"))
         return
     
-    # Проверяем, пройден ли этап
+    warning_read = db.is_quest_warning_read(call.from_user.id)
     is_completed = db.is_quest_step_completed(call.from_user.id, step_id)
     
+    # Если этап пройден — добавляем пометку в текст
+    text = step["text"]
     if is_completed:
-        # Если уже пройден - показываем текст без кнопки подтверждения
-        text = f"{step['text']}\n\n<i>✅ Этот этап уже пройден.</i>"
-        markup = types.InlineKeyboardMarkup(row_width=2)
-        
-        for i in range(0, len(step["buttons"]) - 1, 2):
-            btn1 = types.InlineKeyboardButton(step["buttons"][i]["text"], url=step["buttons"][i]["url"])
-            btn2 = types.InlineKeyboardButton(step["buttons"][i + 1]["text"], url=step["buttons"][i + 1]["url"])
-            markup.add(btn1, btn2)
-        
-        if len(step["buttons"]) % 2 != 0:
-            last_btn = step["buttons"][-1]
-            markup.add(types.InlineKeyboardButton(last_btn["text"], url=last_btn["url"]))
-        
-        markup.add(
-            types.InlineKeyboardButton("⬅️ Назад", callback_data="academy:quest")
-        )
-        
-        edit_or_send(call, text, markup)
-    else:
-        # Если не пройден - показываем полный текст с кнопками
-        edit_or_send(call, step["text"], quest_step_kb(step_id, step["buttons"], show_warning=True))
+        text += "\n\n<i>✅ Этот этап уже пройден. Вы можете вернуться сюда, чтобы освежить инструкцию.</i>"
+    
+    # Клавиатура выбора способа
+    markup = quest_step_choice_kb(
+        step_id,
+        step["guide_buttons"],
+        step.get("extra_link")
+    )
+    
+    edit_or_send(call, text, markup)
 
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step_warning:"))
 def quest_step_warning(call):
-    """Показать предупреждение о мультиаккаунтах."""
+    """Показать примечание внутри этапа и отметить прочитанным."""
     bot.answer_callback_query(call.id)
     step_id = int(call.data.split(":")[2])
     step = quest_steps.get_step(step_id)
+
+    if step is None or "warning" not in step:
+        bot.answer_callback_query(call.id, "Предупреждение не найдено", show_alert=True)
+        return
+
+    # Отмечаем как прочитанное
+    db.mark_quest_warning_read(call.from_user.id)
+
+    edit_or_send(call, step["warning"], quest_step_warning_kb(step_id))
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step_guide:"))
+def quest_step_guide(call):
+    """Показать инструкцию к выбранному способу создания кошелька."""
+    bot.answer_callback_query(call.id)
+    parts = call.data.split(":")
+    step_id = int(parts[2])
+    guide_id = parts[3]
     
+    step = quest_steps.get_step(step_id)
     if step is None:
         return
     
-    warning_text = step.get("warning", "Предупреждение не найдено.")
-    edit_or_send(call, warning_text, quest_step_warning_kb(step_id))
+    guide = step.get("guides", {}).get(guide_id)
+    if guide is None:
+        bot.answer_callback_query(call.id, "Инструкция не найдена", show_alert=True)
+        return
+    
+    text = f"<b>{guide['title']}</b>\n\n{guide['text']}"
+    markup = quest_step_guide_kb(step_id, guide_id, guide["download_button"])
+    
+    # Если есть скриншот — отправляем фото с подписью
+    screenshot_file_id = guide.get("screenshot")
+    if screenshot_file_id:
+        try:
+            bot.send_photo(
+                chat_id=call.message.chat.id,
+                photo=screenshot_file_id,
+                caption=text,
+                parse_mode="HTML",
+                reply_markup=markup
+            )
+            return
+        except Exception as e:
+            print(f"⚠️ Ошибка отправки скриншота: {e}")
+            # Падаем обратно на текст без фото
+    
+    edit_or_send(call, text, markup)
 
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step_complete:"))
 def quest_step_complete(call):
     """Отметить этап как пройденный и начислить награду."""
     bot.answer_callback_query(call.id)
+    # Нельзя завершить этап, не прочитав примечание
+    if not db.is_quest_warning_read(call.from_user.id):
+        bot.answer_callback_query(
+            call.id,
+            "⚠️ Сначала прочтите важное примечание 👆",
+            show_alert=True
+        )
+        return
     step_id = int(call.data.split(":")[2])
     step = quest_steps.get_step(step_id)
     
@@ -2213,24 +2257,21 @@ def quest_step_complete(call):
 def academy_quest(call):
     """Показать экран Квеста с мотивирующим текстом."""
     bot.answer_callback_query(call.id)
-    
+
     all_steps = quest_steps.get_all_steps()
     total_steps = 5
-    
-    # Считаем пройденные этапы
+
     quest_progress = 0
     for step_id in range(1, total_steps + 1):
         if db.is_quest_step_completed(call.from_user.id, step_id):
             quest_progress += 1
-    
-    # Прогресс-бар
+
     quest_filled = "💜" * quest_progress
     quest_empty = "🤍" * (total_steps - quest_progress)
+
+    warning_read = db.is_quest_warning_read(call.from_user.id)
     
-    # Считаем общую награду
-    total_reward = sum(s['reward_pzm'] for s in all_steps.values())
-    
-    # Формируем текст
+    # Формируем текст (без финальной строки — она добавится в if/else)
     text = (
         "<b>Начните свой путь в мир PRIZM совершенно без риска</b> 💜\n\n"
         "Мы проведем вас по шагам и поможем сделать владение монетами безопасным и осознанным.\n\n"
@@ -2241,65 +2282,66 @@ def academy_quest(call):
         "🔹 В финале получите ценный подарок — <b>1100 PZM</b> 🎁\n\n"
         f"Ваш прогресс: <b>{quest_progress}/{total_steps}</b>\n"
         f"{quest_filled}{quest_empty}\n\n"
-        "Прочтите важное примечание и начнем с кошелька 👇"
     )
     
     # Клавиатура
     markup = types.InlineKeyboardMarkup(row_width=1)
-    
-    # Кнопка предупреждения (берём текст из этапа 1)
-    step_1 = quest_steps.get_step(1)
-    if step_1 and "warning" in step_1:
+
+    if not warning_read:
+        # Примечание не прочитано — показываем только его
+        text += "Прочтите важное примечание и начнем с кошелька 👇"
         markup.add(
             types.InlineKeyboardButton(
                 "⚠️ Важное примечание",
                 callback_data="quest:show_warning"
             )
         )
-    
-    # Кнопки этапов
-    for step_id, step in all_steps.items():
-        is_completed = db.is_quest_step_completed(call.from_user.id, step_id)
-        if is_completed:
-            markup.add(
-                types.InlineKeyboardButton(
-                    f"✅ Этап {step_id}: {step['title']}",
-                    callback_data=f"new_quest:step_show:{step_id}"
+    else:
+        # Прочитано — показываем все этапы
+        text += "Выберите этап, чтобы продолжить 👇"
+        for step_id, step in all_steps.items():
+            is_completed = db.is_quest_step_completed(call.from_user.id, step_id)
+            if is_completed:
+                markup.add(
+                    types.InlineKeyboardButton(
+                        f"✅ Этап {step_id}: {step['title']}",
+                        callback_data=f"new_quest:step_show:{step_id}"
+                    )
                 )
-            )
-        else:
-            markup.add(
-                types.InlineKeyboardButton(
-                    f"➡️ Этап {step_id}: {step['title']}",
-                    callback_data=f"new_quest:step_show:{step_id}"
+            else:
+                markup.add(
+                    types.InlineKeyboardButton(
+                        f"➡️ Этап {step_id}: {step['title']}",
+                        callback_data=f"new_quest:step_show:{step_id}"
+                    )
                 )
-            )
-    
+
     markup.add(
         types.InlineKeyboardButton("⬅️ Назад", callback_data="menu:home")
     )
-    
+
     edit_or_send(call, text, markup)
 
 
 @bot.callback_query_handler(func=lambda call: call.data == "quest:show_warning")
 def quest_show_warning(call):
-    """Показать общее предупреждение о мультиаккаунтах."""
+    """Показать примечание с экрана Квеста и отметить прочитанным."""
     bot.answer_callback_query(call.id)
-    
-    # Берём текст предупреждения из этапа 1
+
+    db.mark_quest_warning_read(call.from_user.id)
+
     step_1 = quest_steps.get_step(1)
     if step_1 is None or "warning" not in step_1:
         bot.answer_callback_query(call.id, "Предупреждение не найдено", show_alert=True)
         return
-    
+
     warning_text = step_1["warning"]
-    
+
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.add(
-        types.InlineKeyboardButton("⬅️ Назад к Квесту", callback_data="academy:quest")
+        types.InlineKeyboardButton("✅ Понятно, продолжаем", callback_data="academy:quest")
     )
-    
+
     edit_or_send(call, warning_text, markup)
 
 

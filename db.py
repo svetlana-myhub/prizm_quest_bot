@@ -169,7 +169,15 @@ def init_db():
                 UNIQUE(tg_id, step_id)
             )
         """)
-        
+
+        # Таблица для отметки прочтения важного примечания Квеста
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS quest_warning_read (
+                tg_id INTEGER PRIMARY KEY,
+                read_at TEXT NOT NULL DEFAULT (datetime('now'))
+            )
+        """)
+
         # Добавляем новые колонки для старых баз
         new_columns = [
             "ALTER TABLE users ADD COLUMN last_active_at TEXT",
@@ -184,16 +192,16 @@ def init_db():
             "ALTER TABLE users ADD COLUMN pzm INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN knowledge_crystals INTEGER NOT NULL DEFAULT 0",
         ]
-        
+
         for sql in new_columns:
             try:
                 conn.execute(sql)
             except Exception:
                 pass
-        
+
         # Засеиваем таблицу badges
         seed_badges(conn)
-        
+
         conn.commit()
     finally:
         conn.close()
@@ -642,7 +650,7 @@ def reset_user_progress(tg_id):
                 last_daily_bonus = NULL,
                 updated_at = datetime('now')
             WHERE tg_id = ?""",
-            (tg_id,),
+            (tg_id,),            
         )
         # Удаляем все записи о пройденном контенте
         conn.execute("DELETE FROM fact_progress WHERE tg_id = ?", (tg_id,))
@@ -653,6 +661,7 @@ def reset_user_progress(tg_id):
         conn.execute("DELETE FROM pzm_ledger WHERE tg_id = ?", (tg_id,))
         conn.execute("DELETE FROM fact10_progress WHERE tg_id = ?", (tg_id,))
         conn.execute("DELETE FROM quest_steps_progress WHERE tg_id = ?", (tg_id,))
+        conn.execute("DELETE FROM quest_warning_read WHERE tg_id = ?", (tg_id,))
         conn.commit()
     finally:
         conn.close()
@@ -1323,6 +1332,32 @@ def mark_quest_step_completed(tg_id, step_id):
         conn.execute(
             "INSERT OR IGNORE INTO quest_steps_progress (tg_id, step_id, completed_at) VALUES (?, ?, datetime('now'))",
             (tg_id, step_id)
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def is_quest_warning_read(tg_id):
+    """Проверить, прочитал ли пользователь важное примечание."""
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT 1 FROM quest_warning_read WHERE tg_id = ?",
+            (tg_id,)
+        ).fetchone()
+        return row is not None
+    finally:
+        conn.close()
+
+
+def mark_quest_warning_read(tg_id):
+    """Отметить, что пользователь прочитал важное примечание."""
+    conn = get_connection()
+    try:
+        conn.execute(
+            "INSERT OR IGNORE INTO quest_warning_read (tg_id, read_at) VALUES (?, datetime('now'))",
+            (tg_id,)
         )
         conn.commit()
     finally:
