@@ -58,6 +58,7 @@ from keyboards import (
     quest_step_warning_kb,
     quest_step_choice_kb,
     quest_step_guide_kb,
+    quest_step_seed_kb,
 )
 from texts import (
     DISCLAIMER,
@@ -2156,40 +2157,54 @@ def quest_step_warning(call):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step_guide:"))
 def quest_step_guide(call):
-    """Показать инструкцию к выбранному способу создания кошелька."""
+    """Показать инструкцию: сначала скриншоты, затем текст с кнопками."""
     bot.answer_callback_query(call.id)
     parts = call.data.split(":")
     step_id = int(parts[2])
     guide_id = parts[3]
-    
+
     step = quest_steps.get_step(step_id)
     if step is None:
         return
-    
     guide = step.get("guides", {}).get(guide_id)
     if guide is None:
         bot.answer_callback_query(call.id, "Инструкция не найдена", show_alert=True)
         return
-    
-    text = f"<b>{guide['title']}</b>\n\n{guide['text']}"
-    markup = quest_step_guide_kb(step_id, guide_id, guide["download_button"])
-    
-    # Если есть скриншот — отправляем фото с подписью
-    screenshot_file_id = guide.get("screenshot")
-    if screenshot_file_id:
+
+    chat_id = call.message.chat.id
+
+    # 1. Сначала скриншоты (альбом) — они встанут выше текста
+    screens = guide.get("screenshots") or []
+    if screens:
         try:
-            bot.send_photo(
-                chat_id=call.message.chat.id,
-                photo=screenshot_file_id,
-                caption=text,
-                parse_mode="HTML",
-                reply_markup=markup
-            )
-            return
+            media = [types.InputMediaPhoto(media=fid) for fid in screens]
+            bot.send_media_group(chat_id=chat_id, media=media)
         except Exception as e:
-            print(f"⚠️ Ошибка отправки скриншота: {e}")
-            # Падаем обратно на текст без фото
-    
+            print(f"⚠️ Ошибка отправки альбома: {e}")
+
+    # 2. Затем текст инструкции с кнопками — новым сообщением, ниже скринов
+    text = f"<b>{guide['title']}</b>\n\n{guide['text']}"
+    markup = quest_step_guide_kb(step_id, guide)
+    bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+
+    # 3. Убираем исходный экран выбора, чтобы не дублировать
+    try:
+        bot.delete_message(chat_id, call.message.message_id)
+    except Exception:
+        pass
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step_seed:"))
+def quest_step_seed(call):
+    """Показать окно подтверждения сохранения парольной фразы."""
+    bot.answer_callback_query(call.id)
+    parts = call.data.split(":")
+    step_id = int(parts[2])
+    guide_id = parts[3]
+
+    text = quest_steps.SEED_WARNING
+    markup = quest_step_seed_kb(step_id, guide_id)
+
     edit_or_send(call, text, markup)
 
 

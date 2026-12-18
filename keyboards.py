@@ -757,24 +757,25 @@ def quest_step_choice_kb(step_id, guide_buttons, extra_link=None):
     return markup
 
 
-def quest_step_guide_kb(step_id, guide_id, download_button):
-    """Клавиатура экрана инструкции."""
+def quest_step_guide_kb(step_id, guide):
+    """Клавиатура экрана инструкции (одна или несколько кнопок скачивания)."""
     markup = types.InlineKeyboardMarkup(row_width=1)
-    
-    # Ссылка на скачивание
-    markup.add(
-        types.InlineKeyboardButton(download_button["text"], url=download_button["url"])
-    )
-    
-    # Подтверждение создания кошелька
+
+    # Кнопки скачивания (одна или несколько)
+    buttons = guide.get("download_buttons") or []
+    if not buttons and guide.get("download_button"):
+        buttons = [guide["download_button"]]
+    for btn in buttons:
+        markup.add(types.InlineKeyboardButton(btn["text"], url=btn["url"]))
+
+    # Подтверждение
     markup.add(
         types.InlineKeyboardButton(
             "✅ Я создал кошелёк",
             callback_data=f"new_quest:step_complete:{step_id}"
         )
     )
-    
-    # Назад к выбору способа
+    # Назад к выбору
     markup.add(
         types.InlineKeyboardButton(
             "⬅️ Назад к выбору способа",
@@ -783,3 +784,24 @@ def quest_step_guide_kb(step_id, guide_id, download_button):
     )
     return markup
 
+
+def quest_step_seed_kb(step_id, guide_id):
+    """Клавиатура окна подтверждения сохранения фразы."""
+    markup = types.InlineKeyboardMarkup(row_width=1)
+
+    # Финальное подтверждение — завершает этап
+    markup.add(
+        types.InlineKeyboardButton(
+            "✅ Фраза сохранена",
+            callback_data=f"new_quest:step_complete:{step_id}"
+        )
+    )
+
+    # Назад к инструкции
+    markup.add(
+        types.InlineKeyboardButton(
+            "⬅️ Назад к инструкции",
+            callback_data=f"new_quest:step_guide:{step_id}:{guide_id}"
+        )
+    )
+    return markup
