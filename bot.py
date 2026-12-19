@@ -59,6 +59,7 @@ from keyboards import (
     quest_step_choice_kb,
     quest_step_guide_kb,
     quest_step_seed_kb,
+    quest_seed_warning_kb,
 )
 from texts import (
     DISCLAIMER,
@@ -2157,7 +2158,7 @@ def quest_step_warning(call):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step_guide:"))
 def quest_step_guide(call):
-    """Показать инструкцию: сначала скриншоты, затем текст с кнопками."""
+    """Показать инструкцию: скриншот(ы) + текст с кнопками."""
     bot.answer_callback_query(call.id)
     parts = call.data.split(":")
     step_id = int(parts[2])
@@ -2173,21 +2174,38 @@ def quest_step_guide(call):
 
     chat_id = call.message.chat.id
 
-    # 1. Сначала скриншоты (альбом) — они встанут выше текста
+    # Собираем текст инструкции
+    text = f"<b>{guide['title']}</b>\n\n{guide['text']}"
+    markup = quest_step_guide_kb(step_id, guide)
+
     screens = guide.get("screenshots") or []
-    if screens:
+
+    if len(screens) == 1:
+        # ОДИН скриншот — отправляем как фото с caption и кнопками (всё в одном сообщении!)
+        try:
+            bot.send_photo(
+                chat_id=chat_id,
+                photo=screens[0],
+                caption=text,
+                parse_mode="HTML",
+                reply_markup=markup
+            )
+        except Exception as e:
+            print(f"⚠️ Ошибка отправки фото: {e}")
+            bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+    elif len(screens) > 1:
+        # НЕСКОЛЬКО скринов — альбом + текст отдельным сообщением
         try:
             media = [types.InputMediaPhoto(media=fid) for fid in screens]
             bot.send_media_group(chat_id=chat_id, media=media)
         except Exception as e:
             print(f"⚠️ Ошибка отправки альбома: {e}")
+        bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+    else:
+        # Скринов нет — только текст
+        bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
 
-    # 2. Затем текст инструкции с кнопками — новым сообщением, ниже скринов
-    text = f"<b>{guide['title']}</b>\n\n{guide['text']}"
-    markup = quest_step_guide_kb(step_id, guide)
-    bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
-
-    # 3. Убираем исходный экран выбора, чтобы не дублировать
+    # Удаляем исходный экран выбора
     try:
         bot.delete_message(chat_id, call.message.message_id)
     except Exception:
@@ -2210,16 +2228,46 @@ def quest_step_seed(call):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step_complete:"))
 def quest_step_complete(call):
-    """Отметить этап как пройденный и начислить награду."""
+    """Показать предупреждение о фразе после подтверждения создания кошелька."""
     bot.answer_callback_query(call.id)
-    # Нельзя завершить этап, не прочитав примечание
+    step_id = int(call.data.split(":")[2])
+    step = quest_steps.get_step(step_id)
+    
+    if step is None:
+        return
+    
+    # Проверяем, не пройден ли уже
+    if db.is_quest_step_completed(call.from_user.id, step_id):
+        bot.answer_callback_query(call.id, "Этот этап уже пройден!", show_alert=True)
+        return
+    
+    # Проверяем, прочитано ли предупреждение
     if not db.is_quest_warning_read(call.from_user.id):
         bot.answer_callback_query(
             call.id,
-            "⚠️ Сначала прочтите важное примечание 👆",
+            "⚠️ Сначала прочтите важное примечание на экране Квеста",
             show_alert=True
         )
         return
+    
+    # Показываем предупреждение о фразе
+    warning_text = step.get("guides", {}).get("android", {}).get("seed_warning")
+    if not warning_text:
+        # Если нет в guides, берём из корня этапа
+        warning_text = step.get("seed_warning")
+    
+    if not warning_text:
+        bot.answer_callback_query(call.id, "Предупреждение не найдено", show_alert=True)
+        return
+    
+    markup = quest_seed_warning_kb(step_id)
+    edit_or_send(call, warning_text, markup)
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step_final:"))
+def quest_step_final(call):
+    """Финальное подтверждение: начислить награду."""
+    bot.answer_callback_query(call.id)
     step_id = int(call.data.split(":")[2])
     step = quest_steps.get_step(step_id)
     
@@ -2404,4 +2452,20 @@ def get_video_file_id(message):
         parse_mode="HTML"
     )
 
+
+@bot.message_handler(content_types=['photo'])
+def echo_photo_file_id(message):
+    """Временный обработчик: присылает file_id для любого отправленного фото."""
+    # Берём файл максимального размера (последний в списке)
+    file_id = message.photo[-1].file_id
+    
+    # Выводим в терминал (чтобы точно скопировать)
+    print(f"✅ НОВЫЙ FILE_ID: {file_id}")
+    
+    # Присылаем его тебе в чат
+    bot.send_message(
+        message.chat.id, 
+        f"📋 Твой file_id:\n\n`{file_id}`", 
+        parse_mode="Markdown"
+    )
 

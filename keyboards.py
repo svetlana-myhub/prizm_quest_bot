@@ -758,28 +758,39 @@ def quest_step_choice_kb(step_id, guide_buttons, extra_link=None):
 
 
 def quest_step_guide_kb(step_id, guide):
-    """Клавиатура экрана инструкции (одна или несколько кнопок скачивания)."""
+    """Клавиатура экрана инструкции."""
     markup = types.InlineKeyboardMarkup(row_width=1)
 
-    # Кнопки скачивания (одна или несколько)
+    # Кнопки скачивания
     buttons = guide.get("download_buttons") or []
-    if not buttons and guide.get("download_button"):
-        buttons = [guide["download_button"]]
     for btn in buttons:
         markup.add(types.InlineKeyboardButton(btn["text"], url=btn["url"]))
 
-    # Подтверждение
+    # Подтверждение создания кошелька
     markup.add(
         types.InlineKeyboardButton(
             "✅ Я создал кошелёк",
             callback_data=f"new_quest:step_complete:{step_id}"
         )
     )
+    
     # Назад к выбору
     markup.add(
         types.InlineKeyboardButton(
             "⬅️ Назад к выбору способа",
             callback_data=f"new_quest:step_show:{step_id}"
+        )
+    )
+    return markup
+
+
+def quest_seed_warning_kb(step_id):
+    """Клавиатура после показа предупреждения о фразе."""
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(
+        types.InlineKeyboardButton(
+            "✅ Фраза сохранена надёжно",
+            callback_data=f"new_quest:step_final:{step_id}"
         )
     )
     return markup

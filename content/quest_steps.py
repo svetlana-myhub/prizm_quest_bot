@@ -58,6 +58,7 @@ QUEST_STEPS = {
         # Инструкции по каждому способу
         "guides": {
             "android": {
+                "guide_id": "android",  # ← ДОБАВИТЬ                
                 "title": "🤖 Создание кошелька на Android",
                 "text": (
                     "Установите приложение и откройте его. Чтобы создать новый кошелёк, "
@@ -69,8 +70,7 @@ QUEST_STEPS = {
                 ),
                 "seed_warning": SEED_WARNING,
                 "screenshots": [
-                    "AgACAgIAAxkDAAIB22sjcgIg3udoQh9IA3_tyw11DdI9AAJpJWsb8bQYSZDfCYw7gesMAQADAgADeQADPQQ",
-                    "AgACAgIAAxkDAAIB3GsjcgOi-dMlVzivguasvDtHqAWpAAJqJWsb8bQYSZkjxnOjfK3xAQADAgADeQADPQQ",
+                    "AgACAgIAAxkBAAICNGslyLbVWffkASfitKtJZ3VdfWCNAAKmLWsbwXMoSScdKmM9K28aAQADAgADeQADPQQ",
                 ],  # ← сюда вставишь file_id скринов
                 "download_buttons": [
                     {"text": "📥 Google Play (RU)", "url": "https://play.google.com/store/apps/details?id=prizm.wallet&hl=ru"},
@@ -78,6 +78,7 @@ QUEST_STEPS = {
                 ]
             },
             "ios": {
+                "guide_id": "ios",  # ← ДОБАВИТЬ
                 "title": "🍏 Создание кошелька на iPhone",
                 "text": (
                     "Установите приложение и откройте его, создайте новый кошелёк.\n\n"
@@ -93,6 +94,7 @@ QUEST_STEPS = {
                 ]
             },
             "online_wallet": {
+                "guide_id": "online_wallet",  # ← ДОБАВИТЬ
                 "title": "🌐 Создание кошелька в Online Wallet",
                 "text": (
                     "1️⃣ Перейдите на сайт Online Wallet и нажмите «Регистрация».\n\n"
@@ -104,7 +106,9 @@ QUEST_STEPS = {
                     "Только после этого нажмите ВОЙТИ."
                 ),
                 "seed_warning": SEED_WARNING,
-                "screenshots": [],
+                "screenshots": [
+                    "AgACAgIAAxkBAAICPmsl5rGVEqvnU4z50n_KEre44qgJAAJfJmsb54sxSTlEMVONVkS-AQADAgADeQADPQQ",
+                ],
                 "download_buttons": [
                     {"text": "🌐 Открыть Online Wallet", "url": "https://mirror-prizm.vip/"},
                 ]
