@@ -2289,7 +2289,8 @@ def quest_step_final(call):
     result_text = (
         f"✅ <b>Этап {step_id} пройден!</b>\n\n"
         f"🎁 Вам начислено <b>+{step['reward_pzm']} PZM</b>\n\n"
-        f"Теперь вы можете перейти к следующему этапу."
+        f"Отличная работа! Следующие этапы Квеста уже в разработке. "
+        f"Мы обязательно уведомим вас, когда они откроются 🔔"
     )
     
     # Определяем следующий этап
@@ -2297,6 +2298,7 @@ def quest_step_final(call):
     next_step = quest_steps.get_step(next_step_id)
     
     markup = types.InlineKeyboardMarkup(row_width=1)
+    
     if next_step:
         markup.add(
             types.InlineKeyboardButton(
@@ -2305,13 +2307,13 @@ def quest_step_final(call):
             )
         )
     else:
+        # Если следующего этапа пока нет в коде
         markup.add(
-            types.InlineKeyboardButton("🎉 Квест завершён!", callback_data="quest:all_done")
+            types.InlineKeyboardButton(
+                "📋 Вернуться к Квесту", 
+                callback_data="academy:quest"
+            )
         )
-    
-    markup.add(
-        types.InlineKeyboardButton("📋 К списку этапов", callback_data="academy:quest")
-    )
     
     edit_or_send(call, result_text, markup)
 
