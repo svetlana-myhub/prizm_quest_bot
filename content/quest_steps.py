@@ -53,10 +53,9 @@ QUEST_STEPS = {
         ],
 
         # Отдельная кнопка-ссылка (не ведёт на инструкцию)
-        "extra_link": {
-            "text": "💬 Присоединяйтесь к PRIZM-сообществу",
-            "url": "https://t.me/+Sh4sX_2niIQ2YzRi"
-        },
+        "extra_buttons": [
+            {"text": "💬 PRIZM-сообщество", "url": "https://t.me/+Sh4sX_2niIQ2YzRi"},
+        ],
         # Инструкции по каждому способу
         "guides": {
             "android": {

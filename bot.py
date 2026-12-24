@@ -2549,10 +2549,13 @@ def cancel_command(message):
 
 @bot.callback_query_handler(func=lambda call: call.data == "quest:cancel_input")
 def quest_cancel_input(call):
-    """Отменить режим ввода по кнопке."""
+    """Отменить режим ввода и вернуться на экран Этапа 2."""
     bot.answer_callback_query(call.id)
     bot.clear_step_handler_by_chat_id(call.message.chat.id)
-    edit_or_send(call, "❌ Действие отменено. Вы вернулись в главное меню.", main_menu_kb())
+    
+    # Возвращаемся на экран выбора платформы Этапа 2
+    call.data = "new_quest:step_show:2"
+    quest_step_show(call)
 
 
 # Заглушки для кнопок, которые пока не реализованы
