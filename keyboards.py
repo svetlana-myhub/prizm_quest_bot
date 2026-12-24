@@ -719,7 +719,7 @@ def quest_step_warning_kb(step_id):
     return markup
 
 
-def quest_step_choice_kb(step_id, guide_buttons, extra_link=None):
+def quest_step_choice_kb(step_id, guide_buttons, extra_buttons=None):
     """Клавиатура выбора способа на экране этапа."""
     markup = types.InlineKeyboardMarkup(row_width=2)
     
@@ -745,11 +745,12 @@ def quest_step_choice_kb(step_id, guide_buttons, extra_link=None):
             )
         )
     
-    # Отдельная ссылка (сообщество)
-    if extra_link:
-        markup.add(
-            types.InlineKeyboardButton(extra_link["text"], url=extra_link["url"])
-        )
+    # Дополнительные кнопки-ссылки
+    if extra_buttons:
+        for btn in extra_buttons:
+            markup.add(
+                types.InlineKeyboardButton(btn["text"], url=btn["url"])
+            )
     
     markup.add(
         types.InlineKeyboardButton("⬅️ Назад", callback_data="academy:quest")
@@ -814,5 +815,43 @@ def quest_step_seed_kb(step_id, guide_id):
             "⬅️ Назад к инструкции",
             callback_data=f"new_quest:step_guide:{step_id}:{guide_id}"
         )
+    )
+    return markup
+
+
+def quest_step_2_guide_kb(step_id, guide):
+    """Клавиатура для инструкций Этапа 2 (Активация)."""
+    markup = types.InlineKeyboardMarkup(row_width=1)
+
+    # Кнопка-ссылка на кошелёк (если есть в инструкции)
+    open_btn = guide.get("open_button")
+    if open_btn:
+        markup.add(
+            types.InlineKeyboardButton(open_btn["text"], url=open_btn["url"])
+        )
+
+    # Кнопка запуска отправки данных
+    markup.add(
+        types.InlineKeyboardButton(
+            "📤 Начать отправку данных",
+            callback_data=f"new_quest:step_2_start_send:{step_id}"
+        )
+    )
+
+    # Назад к выбору
+    markup.add(
+        types.InlineKeyboardButton(
+            "⬅️ Назад к выбору способа",
+            callback_data=f"new_quest:step_show:{step_id}"
+        )
+    )
+    return markup
+
+
+def cancel_kb():
+    """Клавиатура с кнопкой отмены."""
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(
+        types.InlineKeyboardButton("❌ Отменить", callback_data="quest:cancel_input")
     )
     return markup

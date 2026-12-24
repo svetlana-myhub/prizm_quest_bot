@@ -177,6 +177,16 @@ def init_db():
                 read_at TEXT NOT NULL DEFAULT (datetime('now'))
             )
         """)
+        #Таблица будет хранить всех, кто дошёл до этапа активации. Её можно будет выгрузить в Excel"
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS quest_participants (
+                tg_id INTEGER PRIMARY KEY,
+                username TEXT,
+                prizm_wallet TEXT,
+                ton_wallet TEXT,
+                updated_at TEXT DEFAULT (datetime('now'))
+            )
+        """)
 
         # Добавляем новые колонки для старых баз
         new_columns = [
@@ -191,6 +201,8 @@ def init_db():
             "ALTER TABLE users ADD COLUMN welcome_bonus_claimed INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN pzm INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN knowledge_crystals INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE users ADD COLUMN prizm_address TEXT",
+            "ALTER TABLE users ADD COLUMN prizm_pubkey TEXT",
         ]
 
         for sql in new_columns:
@@ -662,6 +674,8 @@ def reset_user_progress(tg_id):
         conn.execute("DELETE FROM fact10_progress WHERE tg_id = ?", (tg_id,))
         conn.execute("DELETE FROM quest_steps_progress WHERE tg_id = ?", (tg_id,))
         conn.execute("DELETE FROM quest_warning_read WHERE tg_id = ?", (tg_id,))
+        conn.execute("UPDATE users SET prizm_address = NULL, prizm_pubkey = NULL WHERE tg_id = ?", (tg_id,))
+        conn.execute("DELETE FROM quest_participants WHERE tg_id = ?", (tg_id,))
         conn.commit()
     finally:
         conn.close()
@@ -1359,6 +1373,37 @@ def mark_quest_warning_read(tg_id):
             "INSERT OR IGNORE INTO quest_warning_read (tg_id, read_at) VALUES (?, datetime('now'))",
             (tg_id,)
         )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def save_prizm_data(tg_id, address, pubkey):
+    """Сохранить адрес и публичный ключ PRIZM."""
+    conn = get_connection()
+    try:
+        conn.execute(
+            "UPDATE users SET prizm_address = ?, prizm_pubkey = ? WHERE tg_id = ?",
+            (address, pubkey, tg_id)
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def save_quest_participant(tg_id, username, prizm_wallet=None, ton_wallet=None):
+    """Сохранить или обновить данные участника квеста."""
+    conn = get_connection()
+    try:
+        conn.execute("""
+            INSERT INTO quest_participants (tg_id, username, prizm_wallet, ton_wallet, updated_at)
+            VALUES (?, ?, ?, ?, datetime('now'))
+            ON CONFLICT(tg_id) DO UPDATE SET
+                username = excluded.username,
+                prizm_wallet = COALESCE(excluded.prizm_wallet, quest_participants.prizm_wallet),
+                ton_wallet = COALESCE(excluded.ton_wallet, quest_participants.ton_wallet),
+                updated_at = datetime('now')
+        """, (tg_id, username, prizm_wallet, ton_wallet))
         conn.commit()
     finally:
         conn.close()

@@ -60,6 +60,7 @@ from keyboards import (
     quest_step_guide_kb,
     quest_step_seed_kb,
     quest_seed_warning_kb,
+    quest_step_2_guide_kb,
 )
 from texts import (
     DISCLAIMER,
@@ -2133,7 +2134,7 @@ def quest_step_show(call):
     markup = quest_step_choice_kb(
         step_id,
         step["guide_buttons"],
-        step.get("extra_link")
+        step.get("extra_buttons")
     )
     
     edit_or_send(call, text, markup)
@@ -2176,7 +2177,12 @@ def quest_step_guide(call):
 
     # Собираем текст инструкции
     text = f"<b>{guide['title']}</b>\n\n{guide['text']}"
-    markup = quest_step_guide_kb(step_id, guide)
+
+    # Для Этапа 2 используем специальную клавиатуру
+    if step_id == 2:
+        markup = quest_step_2_guide_kb(step_id, guide)
+    else:
+        markup = quest_step_guide_kb(step_id, guide)
 
     screens = guide.get("screenshots") or []
 
@@ -2410,6 +2416,145 @@ def quest_show_warning(call):
     edit_or_send(call, warning_text, markup)
 
 
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step_2_start_send:"))
+def step_2_start_send(call):
+    """Запуск процесса отправки адреса и ключа."""
+    bot.answer_callback_query(call.id)
+    step_id = int(call.data.split(":")[2])
+    
+    text = (
+        "Отлично! Теперь пришлите мне ваш <b>адрес кошелька</b>.\n\n"
+        "Пришлите адрес в формате:\n"
+        "<code>PRIZM-XXXX-XXXX-XXXX-XXXXX</code>\n\n"
+        "<i>Просто отправьте его следующим сообщением в этот чат.</i>"
+    )
+    
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(
+        types.InlineKeyboardButton("❌ Отменить", callback_data="quest:cancel_input")
+    )
+    
+    bot.send_message(call.message.chat.id, text, parse_mode="HTML", reply_markup=markup)
+    bot.register_next_step_handler(call.message, process_prizm_address, step_id)
+
+
+def process_prizm_address(message, step_id):
+    """Обработка полученного адреса."""
+    # Если пользователь отправил команду — выходим из режима
+    if message.text and message.text.startswith('/'):
+        bot.clear_step_handler_by_chat_id(message.chat.id)
+        # Не отвечаем — пусть сработает обычный обработчик команды
+        return
+    
+    address = message.text.strip()
+    
+    if not address.upper().startswith("PRIZM-") or len(address) < 15:
+        markup = types.InlineKeyboardMarkup(row_width=1)
+        markup.add(
+            types.InlineKeyboardButton("❌ Отменить", callback_data="quest:cancel_input")
+        )
+        
+        bot.send_message(
+            message.chat.id, 
+            "❌ Неверный формат. Адрес должен выглядеть так:\n"
+            "<code>PRIZM-XXXX-XXXX-XXXX-XXXXX</code>\n\n"
+            "Попробуйте ещё раз:", 
+            parse_mode="HTML",
+            reply_markup=markup
+        )
+        bot.register_next_step_handler(message, process_prizm_address, step_id)
+        return
+    
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(
+        types.InlineKeyboardButton("❌ Отменить", callback_data="quest:cancel_input")
+    )
+    
+    bot.send_message(
+        message.chat.id, 
+        "✅ Адрес принят! Теперь пришлите <b>публичный ключ</b>.\n\n"
+        "Это строка ровно из <b>64 символов</b> (буквы и цифры).", 
+        parse_mode="HTML",
+        reply_markup=markup
+    )
+    bot.register_next_step_handler(message, process_prizm_pubkey, step_id, address)
+
+
+def process_prizm_pubkey(message, step_id, address):
+    """Обработка публичного ключа и сохранение данных."""
+    # Если пользователь отправил команду — выходим из режима
+    if message.text and message.text.startswith('/'):
+        bot.clear_step_handler_by_chat_id(message.chat.id)
+        return
+    
+    pubkey = message.text.strip()
+    
+    if len(pubkey) != 64:
+        markup = types.InlineKeyboardMarkup(row_width=1)
+        markup.add(
+            types.InlineKeyboardButton("❌ Отменить", callback_data="quest:cancel_input")
+        )
+        
+        bot.send_message(
+            message.chat.id, 
+            f"❌ Публичный ключ должен содержать ровно 64 символа. Сейчас в вашем сообщении {len(pubkey)} символов.\n\n"
+            "Проверьте, что скопировали его полностью, и попробуйте ещё раз:", 
+            parse_mode="HTML",
+            reply_markup=markup
+        )
+        bot.register_next_step_handler(message, process_prizm_pubkey, step_id, address)
+        return
+    
+    # Сохраняем данные
+    db.save_prizm_data(message.from_user.id, address, pubkey)
+    username = message.from_user.username or "без_username"
+    db.save_quest_participant(message.from_user.id, username, prizm_wallet=address)
+    
+    # Экран подтверждения транзакции
+    text = (
+        f"✅ <b>Данные приняты!</b>\n\n"
+        f"Адрес: <code>{address}</code>\n"
+        f"Публичный ключ: <code>{pubkey[:10]}...{pubkey[-10:]}</code>\n\n"
+        f"Теперь зайдите в кошелёк по своей парольной фразе и сделайте ответную проверочную транзакцию (переведите любые монеты обратно).\n\n"
+        f"Когда сделаете транзакцию, нажмите кнопку ниже 👇"
+    )
+    
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(
+        types.InlineKeyboardButton(
+            "✅ Я сделал транзакцию", 
+            callback_data=f"new_quest:step_final:{step_id}"
+        )
+    )
+    markup.add(
+        types.InlineKeyboardButton(
+            "⬅️ Назад к инструкциям", 
+            callback_data=f"new_quest:step_show:{step_id}"
+        )
+    )
+    
+    bot.send_message(message.chat.id, text, parse_mode="HTML", reply_markup=markup)
+
+
+@bot.message_handler(commands=['cancel'])
+def cancel_command(message):
+    """Отменить текущий режим ожидания ввода."""
+    bot.clear_step_handler_by_chat_id(message.chat.id)
+    bot.send_message(
+        message.chat.id,
+        "❌ Действие отменено. Вы вернулись в главное меню.",
+        reply_markup=main_menu_kb()
+    )
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "quest:cancel_input")
+def quest_cancel_input(call):
+    """Отменить режим ввода по кнопке."""
+    bot.answer_callback_query(call.id)
+    bot.clear_step_handler_by_chat_id(call.message.chat.id)
+    edit_or_send(call, "❌ Действие отменено. Вы вернулись в главное меню.", main_menu_kb())
+
+
 # Заглушки для кнопок, которые пока не реализованы
 @bot.callback_query_handler(func=lambda call: call.data in (
     "academy:quest",
@@ -2470,4 +2615,6 @@ def echo_photo_file_id(message):
         f"📋 Твой file_id:\n\n`{file_id}`", 
         parse_mode="Markdown"
     )
+
+
 
