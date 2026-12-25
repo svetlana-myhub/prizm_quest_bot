@@ -4,6 +4,8 @@ import re
 import random 
 
 import telebot
+import os
+import tempfile
 from telebot import types
 
 from config import BOT_TOKEN, ADMIN_TG_IDS
@@ -1267,9 +1269,6 @@ def admin_export(message):
         bot.send_message(message.chat.id, " Нет данных для экспорта.")
         return
     
-    import tempfile
-    import os
-    
     with tempfile.NamedTemporaryFile(mode='w', suffix='.csv', delete=False) as f:
         f.write(csv_data)
         temp_path = f.name
@@ -1279,6 +1278,12 @@ def admin_export(message):
             bot.send_document(message.chat.id, f, caption="📊 Экспорт данных бота")
     finally:
         os.unlink(temp_path)
+
+def _open_media(ref):
+    """Если ref — существующий файл, вернуть открытый файл; иначе None (это file_id)."""
+    if isinstance(ref, str) and os.path.isfile(ref):
+        return open(ref, "rb")
+    return None
 
     
 # === КОНЕЦ: АДМИН-КОМАНД ===
@@ -2187,28 +2192,39 @@ def quest_step_guide(call):
     screens = guide.get("screenshots") or []
 
     if len(screens) == 1:
-        # ОДИН скриншот — отправляем как фото с caption и кнопками (всё в одном сообщении!)
+        f = _open_media(screens[0])
         try:
             bot.send_photo(
                 chat_id=chat_id,
-                photo=screens[0],
+                photo=f if f else screens[0],
                 caption=text,
                 parse_mode="HTML",
                 reply_markup=markup
             )
         except Exception as e:
-            print(f"⚠️ Ошибка отправки фото: {e}")
+            print(f"⚠️ Ошибка фото ({screens[0][:40]}): {e}")
             bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
+        finally:
+            if f:
+                f.close()
     elif len(screens) > 1:
-        # НЕСКОЛЬКО скринов — альбом + текст отдельным сообщением
+        media, opened = [], []
         try:
-            media = [types.InputMediaPhoto(media=fid) for fid in screens]
+            for ref in screens:
+                f = _open_media(ref)
+                if f:
+                    opened.append(f)
+                    media.append(types.InputMediaPhoto(media=f))
+                else:
+                    media.append(types.InputMediaPhoto(media=ref))
             bot.send_media_group(chat_id=chat_id, media=media)
         except Exception as e:
-            print(f"⚠️ Ошибка отправки альбома: {e}")
+            print(f"⚠️ Ошибка альбома: {e}")
+        finally:
+            for f in opened:
+                f.close()
         bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
     else:
-        # Скринов нет — только текст
         bot.send_message(chat_id, text, parse_mode="HTML", reply_markup=markup)
 
     # Удаляем исходный экран выбора
