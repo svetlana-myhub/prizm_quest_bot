@@ -8,7 +8,7 @@ import os
 import tempfile
 from telebot import types
 
-from config import BOT_TOKEN, ADMIN_TG_IDS
+from config import BOT_TOKEN, ADMIN_TG_IDS, BOT_PRIZM_ADDRESS
 import db
 from content import facts_10
 from content import quest_intro
@@ -63,6 +63,8 @@ from keyboards import (
     quest_step_seed_kb,
     quest_seed_warning_kb,
     quest_step_2_guide_kb,
+    quest_tx_pending_kb,
+    quest_tx_confirmed_kb,
 )
 from texts import (
     DISCLAIMER,
@@ -2436,120 +2438,93 @@ def quest_show_warning(call):
 def step_2_start_send(call):
     """Запуск процесса отправки адреса и ключа."""
     bot.answer_callback_query(call.id)
-    step_id = int(call.data.split(":")[2])
+    parts = call.data.split(":")
+    step_id = int(parts[2])
     
+    # Безопасно получаем guide_id. Если его нет (старая кнопка) — берём 'android' по умолчанию
+    guide_id = parts[3] if len(parts) > 3 else "android" 
+
     text = (
         "Отлично! Теперь пришлите мне ваш <b>адрес кошелька</b>.\n\n"
         "Пришлите адрес в формате:\n"
         "<code>PRIZM-XXXX-XXXX-XXXX-XXXXX</code>\n\n"
         "<i>Просто отправьте его следующим сообщением в этот чат.</i>"
     )
-    
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.add(
         types.InlineKeyboardButton("❌ Отменить", callback_data="quest:cancel_input")
     )
-    
+
     bot.send_message(call.message.chat.id, text, parse_mode="HTML", reply_markup=markup)
-    bot.register_next_step_handler(call.message, process_prizm_address, step_id)
+    bot.register_next_step_handler(call.message, process_prizm_address, step_id, guide_id)
 
 
-def process_prizm_address(message, step_id):
+def process_prizm_address(message, step_id, guide_id):
     """Обработка полученного адреса."""
-    # Если пользователь отправил команду — выходим из режима
     if message.text and message.text.startswith('/'):
         bot.clear_step_handler_by_chat_id(message.chat.id)
-        # Не отвечаем — пусть сработает обычный обработчик команды
         return
-    
+
     address = message.text.strip()
-    
+
     if not address.upper().startswith("PRIZM-") or len(address) < 15:
         markup = types.InlineKeyboardMarkup(row_width=1)
-        markup.add(
-            types.InlineKeyboardButton("❌ Отменить", callback_data="quest:cancel_input")
-        )
-        
+        markup.add(types.InlineKeyboardButton("❌ Отменить", callback_data="quest:cancel_input"))
         bot.send_message(
-            message.chat.id, 
+            message.chat.id,
             "❌ Неверный формат. Адрес должен выглядеть так:\n"
-            "<code>PRIZM-XXXX-XXXX-XXXX-XXXXX</code>\n\n"
-            "Попробуйте ещё раз:", 
-            parse_mode="HTML",
-            reply_markup=markup
+            "<code>PRIZM-XXXX-XXXX-XXXX-XXXXX</code>\n\nПопробуйте ещё раз:",
+            parse_mode="HTML", reply_markup=markup
         )
-        bot.register_next_step_handler(message, process_prizm_address, step_id)
+        bot.register_next_step_handler(message, process_prizm_address, step_id, guide_id)
         return
-    
+
     markup = types.InlineKeyboardMarkup(row_width=1)
-    markup.add(
-        types.InlineKeyboardButton("❌ Отменить", callback_data="quest:cancel_input")
-    )
-    
+    markup.add(types.InlineKeyboardButton("❌ Отменить", callback_data="quest:cancel_input"))
     bot.send_message(
-        message.chat.id, 
+        message.chat.id,
         "✅ Адрес принят! Теперь пришлите <b>публичный ключ</b>.\n\n"
-        "Это строка ровно из <b>64 символов</b> (буквы и цифры).", 
-        parse_mode="HTML",
-        reply_markup=markup
+        "Это строка ровно из <b>64 символов</b> (буквы и цифры).",
+        parse_mode="HTML", reply_markup=markup
     )
-    bot.register_next_step_handler(message, process_prizm_pubkey, step_id, address)
+    bot.register_next_step_handler(message, process_prizm_pubkey, step_id, guide_id, address)
 
 
-def process_prizm_pubkey(message, step_id, address):
-    """Обработка публичного ключа и сохранение данных."""
-    # Если пользователь отправил команду — выходим из режима
+def process_prizm_pubkey(message, step_id, guide_id, address):
+    """Обработка публичного ключа + ЭКРАН ОЖИДАНИЯ."""
     if message.text and message.text.startswith('/'):
         bot.clear_step_handler_by_chat_id(message.chat.id)
         return
-    
+
     pubkey = message.text.strip()
-    
+
     if len(pubkey) != 64:
         markup = types.InlineKeyboardMarkup(row_width=1)
-        markup.add(
-            types.InlineKeyboardButton("❌ Отменить", callback_data="quest:cancel_input")
-        )
-        
+        markup.add(types.InlineKeyboardButton("❌ Отменить", callback_data="quest:cancel_input"))
         bot.send_message(
-            message.chat.id, 
-            f"❌ Публичный ключ должен содержать ровно 64 символа. Сейчас в вашем сообщении {len(pubkey)} символов.\n\n"
-            "Проверьте, что скопировали его полностью, и попробуйте ещё раз:", 
-            parse_mode="HTML",
-            reply_markup=markup
+            message.chat.id,
+            f"❌ Публичный ключ должен содержать ровно 64 символа. Сейчас {len(pubkey)}.\n\n"
+            "Проверьте, что скопировали полностью, и попробуйте ещё раз:",
+            parse_mode="HTML", reply_markup=markup
         )
-        bot.register_next_step_handler(message, process_prizm_pubkey, step_id, address)
+        bot.register_next_step_handler(message, process_prizm_pubkey, step_id, guide_id, address)
         return
-    
-    # Сохраняем данные
+
+    # Сохраняем данные + платформу
     db.save_prizm_data(message.from_user.id, address, pubkey)
     username = message.from_user.username or "без_username"
-    db.save_quest_participant(message.from_user.id, username, prizm_wallet=address)
-    
-    # Экран подтверждения транзакции
+    db.save_quest_participant(message.from_user.id, username, prizm_wallet=address, platform=guide_id)
+
+    # ЭКРАН А: ОЖИДАНИЕ
     text = (
         f"✅ <b>Данные приняты!</b>\n\n"
         f"Адрес: <code>{address}</code>\n"
         f"Публичный ключ: <code>{pubkey[:10]}...{pubkey[-10:]}</code>\n\n"
-        f"Теперь зайдите в кошелёк по своей парольной фразе и сделайте ответную проверочную транзакцию (переведите любые монеты обратно).\n\n"
-        f"Когда сделаете транзакцию, нажмите кнопку ниже 👇"
+        f"Для активации кошелька бот отправит вам <b>5 PRIZM</b>, "
+        f"а после подтверждения попросит вернуть <b>1 PRIZM</b> для проверки парольной фразы.\n\n"
+        f"⏳ Ожидайте подтверждения, это может занять несколько минут."
     )
-    
-    markup = types.InlineKeyboardMarkup(row_width=1)
-    markup.add(
-        types.InlineKeyboardButton(
-            "✅ Я сделал транзакцию", 
-            callback_data=f"new_quest:step_final:{step_id}"
-        )
-    )
-    markup.add(
-        types.InlineKeyboardButton(
-            "⬅️ Назад к инструкциям", 
-            callback_data=f"new_quest:step_show:{step_id}"
-        )
-    )
-    
-    bot.send_message(message.chat.id, text, parse_mode="HTML", reply_markup=markup)
+    bot.send_message(message.chat.id, text, parse_mode="HTML", reply_markup=quest_tx_pending_kb(step_id))
 
 
 @bot.message_handler(commands=['cancel'])
@@ -2572,6 +2547,126 @@ def quest_cancel_input(call):
     # Возвращаемся на экран выбора платформы Этапа 2
     call.data = "new_quest:step_show:2"
     quest_step_show(call)
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:tx_confirmed:"))
+def quest_tx_confirmed(call):
+    """ЭКРАН Б: Транзакция подтверждена."""
+    bot.answer_callback_query(call.id)
+    step_id = int(call.data.split(":")[2])
+
+    text = (
+        "✅ <b>Транзакция подтверждена, 5 монет поступили на ваш баланс.</b>\n\n"
+        "Теперь проверьте, правильно ли вы записали секретный ключ. Зайдите в свой кошелёк "
+        "по парольной фразе и выполните тестовый перевод — отправьте <b>1 PZM</b> на адрес, "
+        "с которого получили монеты:\n\n"
+        f"<code>{BOT_PRIZM_ADDRESS}</code>\n\n"
+        "Как только монета поступит, бот пришлёт вам подтверждение."
+    )
+    edit_or_send(call, text, quest_tx_confirmed_kb(step_id))
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:how_to_send:"))
+def quest_how_to_send(call):
+    """Кнопка 'Как отправить монету?' — по платформе пользователя."""
+    bot.answer_callback_query(call.id)
+    step_id = int(call.data.split(":")[2])
+
+    # Берём платформу из БД
+    participant = db.get_quest_participant(call.from_user.id)
+    platform = participant[1] if participant else "android"
+
+    # Получаем инструкцию для этой платформы
+    guide = quest_steps.get_how_to_send(platform)
+    if guide is None:
+        guide = quest_steps.get_how_to_send("android")
+
+    text = f"<b>{guide['title']}</b>\n\n{guide['text']}"
+
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(
+        types.InlineKeyboardButton(
+            "⬅️ Назад",
+            callback_data=f"new_quest:tx_confirmed:{step_id}"
+        )
+    )
+
+    # Отправка фото через _open_media (работает и с file_id, и с локальными файлами)
+    screens = guide.get("screenshots") or []
+    if len(screens) == 1:
+        f = _open_media(screens[0])
+        try:
+            bot.send_photo(
+                call.message.chat.id,
+                photo=f if f else screens[0],
+                caption=text,
+                parse_mode="HTML",
+                reply_markup=markup
+            )
+            try:
+                bot.delete_message(call.message.chat.id, call.message.message_id)
+            except Exception:
+                pass
+            return
+        except Exception as e:
+            print(f"⚠️ Ошибка фото how_to_send: {e}")
+        finally:
+            if f:
+                f.close()
+
+    # Если скрина нет — просто текст
+    edit_or_send(call, text, markup)
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:forgot_phrase:"))
+def quest_forgot_phrase(call):
+    """Кнопка 'Забыл парольную фразу'."""
+    bot.answer_callback_query(call.id)
+    step_id = int(call.data.split(":")[2])
+
+    text = (
+        "🔑 <b>Забыли парольную фразу?</b>\n\n"
+        "К сожалению, восстановить парольную фразу <b>невозможно</b> — это особенность "
+        "блокчейна. Никто, включая создателей PRIZM, не может её вернуть.\n\n"
+        "⚠️ Если у вас нет сохранённой фразы — доступ к монетам на этом кошельке потерян.\n\n"
+        "✅ <b>Что делать:</b> создайте новый кошелёк и обязательно сохраните фразу на бумаге "
+        "(см. Этап 1). Старый кошелёк, к сожалению, восстановить не получится.\n\n"
+        "Если есть вопросы — напишите в PRIZM-сообщество, там помогут."
+    )
+
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(
+        types.InlineKeyboardButton(
+            "💬 Помощь в PRIZM-сообществе",
+            url="https://t.me/+Sh4sX_2niIQ2YzRi"
+        )
+    )
+    markup.add(
+        types.InlineKeyboardButton(
+            "⬅️ Назад",
+            callback_data=f"new_quest:tx_confirmed:{step_id}"
+        )
+    )
+    edit_or_send(call, text, markup)
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:tx_pending:"))
+def quest_tx_pending(call):
+    """Кнопка 'Назад' → возврат к ожиданию."""
+    bot.answer_callback_query(call.id)
+    step_id = int(call.data.split(":")[2])
+
+    participant = db.get_quest_participant(call.from_user.id)
+    address = participant[0] if participant else "не сохранён"
+
+    text = (
+        f"⏳ <b>Ожидание подтверждения транзакции</b>\n\n"
+        f"Ваш адрес: <code>{address}</code>\n\n"
+        f"Бот отправит вам 5 PRIZM, а после подтверждения попросит вернуть 1 PRIZM "
+        f"для проверки парольной фразы.\n\n"
+        f"Это может занять несколько минут."
+    )
+    edit_or_send(call, text, quest_tx_pending_kb(step_id))
 
 
 # Заглушки для кнопок, которые пока не реализованы

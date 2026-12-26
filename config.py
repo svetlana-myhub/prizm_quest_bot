@@ -11,6 +11,8 @@ WEBHOOK_URL = os.getenv("WEBHOOK_URL")
 
 DB_PATH = os.getenv("DB_PATH", "botdata/prizmquest.db")
 
+BOT_PRIZM_ADDRESS = os.getenv("BOT_PRIZM_ADDRESS", "PRIZM-XXXX-XXXX-XXXX-XXXXX")
+
 admin_ids_raw = os.getenv("ADMIN_TG_IDS", "")
 
 ADMIN_TG_IDS = {

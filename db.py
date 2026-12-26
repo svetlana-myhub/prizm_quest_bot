@@ -203,6 +203,7 @@ def init_db():
             "ALTER TABLE users ADD COLUMN knowledge_crystals INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE users ADD COLUMN prizm_address TEXT",
             "ALTER TABLE users ADD COLUMN prizm_pubkey TEXT",
+            "ALTER TABLE quest_participants ADD COLUMN prizm_platform TEXT", 
         ]
 
         for sql in new_columns:
@@ -1391,20 +1392,34 @@ def save_prizm_data(tg_id, address, pubkey):
         conn.close()
 
 
-def save_quest_participant(tg_id, username, prizm_wallet=None, ton_wallet=None):
+def save_quest_participant(tg_id, username, prizm_wallet=None, ton_wallet=None, platform=None):
     """Сохранить или обновить данные участника квеста."""
     conn = get_connection()
     try:
         conn.execute("""
-            INSERT INTO quest_participants (tg_id, username, prizm_wallet, ton_wallet, updated_at)
-            VALUES (?, ?, ?, ?, datetime('now'))
+            INSERT INTO quest_participants (tg_id, username, prizm_wallet, ton_wallet, prizm_platform, updated_at)
+            VALUES (?, ?, ?, ?, ?, datetime('now'))
             ON CONFLICT(tg_id) DO UPDATE SET
                 username = excluded.username,
                 prizm_wallet = COALESCE(excluded.prizm_wallet, quest_participants.prizm_wallet),
                 ton_wallet = COALESCE(excluded.ton_wallet, quest_participants.ton_wallet),
+                prizm_platform = COALESCE(excluded.prizm_platform, quest_participants.prizm_platform),
                 updated_at = datetime('now')
-        """, (tg_id, username, prizm_wallet, ton_wallet))
+        """, (tg_id, username, prizm_wallet, ton_wallet, platform))
         conn.commit()
+    finally:
+        conn.close()
+
+
+def get_quest_participant(tg_id):
+    """Получить данные участника квеста."""
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT prizm_wallet, prizm_platform FROM quest_participants WHERE tg_id = ?",
+            (tg_id,)
+        ).fetchone()
+        return row
     finally:
         conn.close()
 

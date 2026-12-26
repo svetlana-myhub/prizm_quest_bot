@@ -823,22 +823,18 @@ def quest_step_2_guide_kb(step_id, guide):
     """Клавиатура для инструкций Этапа 2 (Активация)."""
     markup = types.InlineKeyboardMarkup(row_width=1)
 
-    # Кнопка-ссылка на кошелёк (если есть в инструкции)
     open_btn = guide.get("open_button")
     if open_btn:
-        markup.add(
-            types.InlineKeyboardButton(open_btn["text"], url=open_btn["url"])
-        )
+        markup.add(types.InlineKeyboardButton(open_btn["text"], url=open_btn["url"]))
 
-    # Кнопка запуска отправки данных
+    # ⚠️ ВАЖНО: в конце должно быть :{guide['guide_id']}
     markup.add(
         types.InlineKeyboardButton(
             "📤 Начать отправку данных",
-            callback_data=f"new_quest:step_2_start_send:{step_id}"
+            callback_data=f"new_quest:step_2_start_send:{step_id}:{guide['guide_id']}"
         )
     )
-
-    # Назад к выбору
+    
     markup.add(
         types.InlineKeyboardButton(
             "⬅️ Назад к выбору способа",
@@ -853,5 +849,53 @@ def cancel_kb():
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.add(
         types.InlineKeyboardButton("❌ Отменить", callback_data="quest:cancel_input")
+    )
+    return markup
+
+
+def quest_tx_pending_kb(step_id):
+    """Экран ожидания транзакции."""
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(
+        types.InlineKeyboardButton(
+            "🔧 [ТЕСТ] Монеты отправлены",
+            callback_data=f"new_quest:tx_confirmed:{step_id}"
+        )
+    )
+    markup.add(
+        types.InlineKeyboardButton(
+            "⬅️ Назад к инструкциям",
+            callback_data=f"new_quest:step_show:{step_id}"
+        )
+    )
+    return markup
+
+
+def quest_tx_confirmed_kb(step_id):
+    """Экран подтверждения: 4 кнопки."""
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(
+        types.InlineKeyboardButton(
+            "❓ Как отправить монету?",
+            callback_data=f"new_quest:how_to_send:{step_id}"
+        )
+    )
+    markup.add(
+        types.InlineKeyboardButton(
+            "🔑 Забыл парольную фразу",
+            callback_data=f"new_quest:forgot_phrase:{step_id}"
+        )
+    )
+    markup.add(
+        types.InlineKeyboardButton(
+            "💬 Помощь в PRIZM-сообществе",
+            url="https://t.me/+Sh4sX_2niIQ2YzRi"
+        )
+    )
+    markup.add(
+        types.InlineKeyboardButton(
+            "⬅️ Назад",
+            callback_data=f"new_quest:tx_pending:{step_id}"
+        )
     )
     return markup
