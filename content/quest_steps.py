@@ -71,7 +71,7 @@ QUEST_STEPS = {
                 ),
                 "seed_warning": SEED_WARNING,
                 "screenshots": [
-                    "AgACAgIAAxkBAAICNGslyLbVWffkASfitKtJZ3VdfWCNAAKmLWsbwXMoSScdKmM9K28aAQADAgADeQADPQQ",
+                    "media/screenshots/android_step1.jpg",
                 ],  # ← сюда вставишь file_id скринов
                 "download_buttons": [
                     {"text": "📥 Google Play (RU)", "url": "https://play.google.com/store/apps/details?id=prizm.wallet&hl=ru"},
@@ -107,9 +107,7 @@ QUEST_STEPS = {
                     "Только после этого нажмите ВОЙТИ."
                 ),
                 "seed_warning": SEED_WARNING,
-                "screenshots": [
-                    "AgACAgIAAxkBAAICPmsl5rGVEqvnU4z50n_KEre44qgJAAJfJmsb54sxSTlEMVONVkS-AQADAgADeQADPQQ",
-                ],
+                "screenshots": ["media/screenshots/online_wallet_step1.jpg"],
                 "download_buttons": [
                     {"text": "🌐 Открыть Online Wallet", "url": "https://mirror-prizm.vip/"},
                 ]
@@ -155,7 +153,7 @@ QUEST_STEPS = {
                     "4️⃣ Вернитесь в бот, нажмите кнопку 📤 «Начать отправку данных» и пришлите оба значения 👇"
                 ),
                 "seed_warning": None,
-                "screenshots": ["AgACAgIAAxkBAAICwGssLbOpxHX4VSSefCQKhDmiffyKAAI_K2sbTgVgSb4wZ0drNgUBAQADAgADeAADPQQ"],
+                "screenshots": ["media/screenshots/android_step2.jpg"],
                 "download_buttons": []
             },
             "ios": {
@@ -181,7 +179,7 @@ QUEST_STEPS = {
                     "4️⃣ Вернитесь в бот, нажмите кнопку 📤 «Начать отправку данных» и пришлите оба значения 👇"
                 ),
                 "seed_warning": None,
-                "screenshots": ["AgACAgIAAxkBAAICwWssLdIvg_PLymZrxLF4AhvVoeTtAAJFK2sbTgVgSeEeUgAB7NZgGgEAAwIAA3kAAz0E"],
+                "screenshots": ["media/screenshots/online_wallet_step2.jpg"],
                 "open_button": {
                     "text": "🌐 Открыть Online Wallet",
                     "url": "https://mirror-prizm.vip/"
