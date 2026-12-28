@@ -1392,6 +1392,16 @@ def save_prizm_data(tg_id, address, pubkey):
         conn.close()
 
 
+def save_ton_wallet(tg_id, ton_wallet):
+    """Сохранить TON-кошелёк пользователя."""
+    conn = get_connection()
+    try:
+        conn.execute("UPDATE users SET ton_wallet = ? WHERE tg_id = ?", (ton_wallet, tg_id))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def save_quest_participant(tg_id, username, prizm_wallet=None, ton_wallet=None, platform=None):
     """Сохранить или обновить данные участника квеста."""
     conn = get_connection()

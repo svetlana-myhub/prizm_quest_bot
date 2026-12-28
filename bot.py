@@ -65,6 +65,8 @@ from keyboards import (
     quest_step_2_guide_kb,
     quest_tx_pending_kb,
     quest_tx_confirmed_kb,
+    quest_step_3_guide_kb,
+    quest_step3_intro_kb,
 )
 from texts import (
     DISCLAIMER,
@@ -2124,26 +2126,54 @@ def quest_step_show(call):
     bot.answer_callback_query(call.id)
     step_id = int(call.data.split(":")[2])
     step = quest_steps.get_step(step_id)
-    
+
     if step is None:
         edit_or_send(call, "Этап не найден.", back_menu_kb("academy:quest"))
         return
-    
+
     warning_read = db.is_quest_warning_read(call.from_user.id)
     is_completed = db.is_quest_step_completed(call.from_user.id, step_id)
-    
-    # Если этап пройден — добавляем пометку в текст
+
+    # Если этап пройден — добавляем пометку в текст (СОХРАНЕНО)
     text = step["text"]
     if is_completed:
         text += "\n\n<i>✅ Этот этап уже пройден. Вы можете вернуться сюда, чтобы освежить инструкцию.</i>"
-    
-    # Клавиатура выбора способа
-    markup = quest_step_choice_kb(
-        step_id,
-        step["guide_buttons"],
-        step.get("extra_buttons")
-    )
-    
+
+    # Клавиатура: этап 3 — кнопка «Купить», остальные — выбор способа
+    if step_id == 3:
+        markup = quest_step3_intro_kb(step_id)
+    else:
+        markup = quest_step_choice_kb(
+            step_id,
+            step["guide_buttons"],
+            step.get("extra_buttons")
+        )
+
+    # НОВОЕ: если у этапа есть скриншот — отправляем фото с текстом
+    chat_id = call.message.chat.id
+    screens = step.get("screenshots") or []
+    if len(screens) == 1:
+        f = _open_media(screens[0])
+        try:
+            bot.send_photo(
+                chat_id,
+                photo=f if f else screens[0],
+                caption=text,
+                parse_mode="HTML",
+                reply_markup=markup
+            )
+            try:
+                bot.delete_message(chat_id, call.message.message_id)
+            except Exception:
+                pass
+            return
+        except Exception as e:
+            print(f"⚠️ Ошибка фото step_show: {e}")
+        finally:
+            if f:
+                f.close()
+
+    # Если фото нет (или не отправилось) — обычный текст
     edit_or_send(call, text, markup)
 
 
@@ -2188,6 +2218,8 @@ def quest_step_guide(call):
     # Для Этапа 2 используем специальную клавиатуру
     if step_id == 2:
         markup = quest_step_2_guide_kb(step_id, guide)
+    elif step_id == 3:
+        markup = quest_step_3_guide_kb(step_id, guide)
     else:
         markup = quest_step_guide_kb(step_id, guide)
 
@@ -2669,6 +2701,102 @@ def quest_tx_pending(call):
     edit_or_send(call, text, quest_tx_pending_kb(step_id))
 
 
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step3_methods:"))
+def quest_step3_methods(call):
+    """Промежуточный экран: два способа + выбор."""
+    bot.answer_callback_query(call.id)
+    step_id = int(call.data.split(":")[2])
+    step = quest_steps.get_step(step_id)
+    if step is None:
+        return
+
+    text = step.get("methods_text") or "Выберите способ покупки 👇"
+    markup = quest_step_choice_kb(
+        step_id, step["guide_buttons"], step.get("extra_buttons"),
+        back_callback=f"new_quest:step_show:{step_id}"   # назад → первый экран
+    )
+    edit_or_send(call, text, markup)
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step_3_start_send:"))
+def step_3_start_send(call):
+    """Запуск сбора TON-кошелька после покупки."""
+    bot.answer_callback_query(call.id)
+    parts = call.data.split(":")
+    step_id = int(parts[2])
+    guide_id = parts[3] if len(parts) > 3 else "mywallet"
+
+    text = (
+        "🎉 Поздравляем! Вы купили PRIZM!\n\n"
+        "Теперь пришлите <b>адрес вашего TON-кошелька</b>, с которого вы совершали покупку.\n"
+        "Он нужен нам для подтверждения транзакции.\n\n"
+        "Формат: <code>UQ...</code> или <code>EQ...</code>\n\n"
+        "<i>Отправьте его следующим сообщением.</i>"
+    )
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(types.InlineKeyboardButton("❌ Отменить", callback_data=f"new_quest:cancel3:{step_id}"))
+
+    bot.send_message(call.message.chat.id, text, parse_mode="HTML", reply_markup=markup)
+    bot.register_next_step_handler(call.message, process_ton_wallet, step_id, guide_id)
+
+
+def process_ton_wallet(message, step_id, guide_id):
+    """Обработка TON-кошелька + завершение Этапа 3."""
+    if message.text and message.text.startswith('/'):
+        bot.clear_step_handler_by_chat_id(message.chat.id)
+        return
+
+    addr = message.text.strip()
+
+    # Лёгкая проверка формата TON-адреса
+    if not addr.startswith(("UQ", "EQ", "kQ", "0Q", "0:")) or len(addr) < 40:
+        markup = types.InlineKeyboardMarkup(row_width=1)
+        markup.add(types.InlineKeyboardButton("❌ Отменить", callback_data=f"new_quest:cancel3:{step_id}"))
+        bot.send_message(
+            message.chat.id,
+            "❌ Не похоже на TON-адрес. Он начинается с <code>UQ</code> / <code>EQ</code> "
+            "и содержит ~48 символов.\n\nПопробуйте ещё раз:",
+            parse_mode="HTML", reply_markup=markup
+        )
+        bot.register_next_step_handler(message, process_ton_wallet, step_id, guide_id)
+        return
+
+    # Сохраняем TON-кошелёк (в users и в quest_participants)
+    db.save_ton_wallet(message.from_user.id, addr)
+    username = message.from_user.username or "без_username"
+    db.save_quest_participant(message.from_user.id, username, ton_wallet=addr)
+
+    # Отмечаем этап пройденным
+    db.mark_quest_step_completed(message.from_user.id, step_id)
+
+    text = (
+        "✅ <b>Покупка подтверждена!</b>\n\n"
+        f"Мы записали ваш TON-кошелёк:\n<code>{addr}</code>\n\n"
+        "🎉 Вы прошли 3 этапа! У вас все замечательно получается!\n\n"
+        "Остался один важный шаг — "
+        "выведите монеты на личный кошелёк 👇"
+    )
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(types.InlineKeyboardButton("📋 Вернуться к Квесту", callback_data="academy:quest"))
+    bot.send_message(message.chat.id, text, parse_mode="HTML", reply_markup=markup)
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:cancel3:"))
+def quest_cancel3(call):
+    """Отмена ввода TON-кошелька → возврат к выбору способа."""
+    bot.answer_callback_query(call.id)
+    step_id = int(call.data.split(":")[2])
+    bot.clear_step_handler_by_chat_id(call.message.chat.id)
+
+    step = quest_steps.get_step(step_id)
+    text = step.get("methods_text") or "Выберите способ покупки 👇"
+    markup = quest_step_choice_kb(
+        step_id, step["guide_buttons"], step.get("extra_buttons"),
+        back_callback=f"new_quest:step_show:{step_id}"
+    )
+    edit_or_send(call, text, markup)
+
+
 # Заглушки для кнопок, которые пока не реализованы
 @bot.callback_query_handler(func=lambda call: call.data in (
     "academy:quest",
@@ -2696,10 +2824,11 @@ if __name__ == "__main__":
         types.BotCommand("reset", "Сбросить прогресс и начать заново"),
         types.BotCommand("help", "Помощь и информация"),
         types.BotCommand("profile", "Мой профиль и баланс"),
-        types.BotCommand("test", "Пройти финальный тест"),
+        #types.BotCommand("test", "Пройти финальный тест"),
+        types.BotCommand("cancel", "Отменить текущее действие"),
     ])
     
-    bot.infinity_polling(timeout=60, long_polling_timeout=60)
+    bot.infinity_polling(timeout=20, long_polling_timeout=20)
 
 
 @bot.message_handler(content_types=['video'])

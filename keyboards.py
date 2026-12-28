@@ -719,42 +719,21 @@ def quest_step_warning_kb(step_id):
     return markup
 
 
-def quest_step_choice_kb(step_id, guide_buttons, extra_buttons=None):
-    """Клавиатура выбора способа на экране этапа."""
+def quest_step_choice_kb(step_id, guide_buttons, extra_buttons=None, back_callback="academy:quest"):
     markup = types.InlineKeyboardMarkup(row_width=2)
-    
-    # Кнопки выбора инструкции парами
     for i in range(0, len(guide_buttons) - 1, 2):
-        btn1 = types.InlineKeyboardButton(
-            guide_buttons[i]["text"],
-            callback_data=f"new_quest:step_guide:{step_id}:{guide_buttons[i]['guide_id']}"
+        b1, b2 = guide_buttons[i], guide_buttons[i + 1]
+        markup.add(
+            types.InlineKeyboardButton(b1["text"], callback_data=f"new_quest:step_guide:{step_id}:{b1['guide_id']}"),
+            types.InlineKeyboardButton(b2["text"], callback_data=f"new_quest:step_guide:{step_id}:{b2['guide_id']}"),
         )
-        btn2 = types.InlineKeyboardButton(
-            guide_buttons[i + 1]["text"],
-            callback_data=f"new_quest:step_guide:{step_id}:{guide_buttons[i + 1]['guide_id']}"
-        )
-        markup.add(btn1, btn2)
-    
-    # Нечётная последняя
     if len(guide_buttons) % 2 != 0:
         last = guide_buttons[-1]
-        markup.add(
-            types.InlineKeyboardButton(
-                last["text"],
-                callback_data=f"new_quest:step_guide:{step_id}:{last['guide_id']}"
-            )
-        )
-    
-    # Дополнительные кнопки-ссылки
+        markup.add(types.InlineKeyboardButton(last["text"], callback_data=f"new_quest:step_guide:{step_id}:{last['guide_id']}"))
     if extra_buttons:
         for btn in extra_buttons:
-            markup.add(
-                types.InlineKeyboardButton(btn["text"], url=btn["url"])
-            )
-    
-    markup.add(
-        types.InlineKeyboardButton("⬅️ Назад", callback_data="academy:quest")
-    )
+            markup.add(types.InlineKeyboardButton(btn["text"], url=btn["url"]))
+    markup.add(types.InlineKeyboardButton("⬅️ Назад", callback_data=back_callback))
     return markup
 
 
@@ -899,3 +878,46 @@ def quest_tx_confirmed_kb(step_id):
         )
     )
     return markup
+
+
+def quest_step3_intro_kb(step_id):
+    """Первый экран Этапа 3: одна кнопка перехода."""
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(
+        types.InlineKeyboardButton("🟣 Купить PRIZM", callback_data=f"new_quest:step3_methods:{step_id}")
+    )
+    markup.add(
+        types.InlineKeyboardButton("⬅️ Назад", callback_data="academy:quest")
+    )
+    return markup
+
+
+def quest_step_3_guide_kb(step_id, guide):
+    """Клавиатура для инструкций Этапа 3 (Покупка)."""
+    markup = types.InlineKeyboardMarkup(row_width=1)
+
+    # Кнопка-ссылка на площадку
+    open_btn = guide.get("open_button")
+    if open_btn:
+        markup.add(types.InlineKeyboardButton(open_btn["text"], url=open_btn["url"]))
+
+    # Кнопки скачивания кошельков (если есть)
+    for btn in guide.get("download_buttons") or []:
+        markup.add(types.InlineKeyboardButton(btn["text"], url=btn["url"]))
+
+    # Подтверждение покупки
+    markup.add(
+        types.InlineKeyboardButton(
+            "✅ Я купил PZM",
+            callback_data=f"new_quest:step_3_start_send:{step_id}:{guide['guide_id']}"
+        )
+    )
+    # ⚠️ ИЗМЕНЕНО: назад → на экран выбора способа (промежуточный), а не на первый
+    markup.add(
+        types.InlineKeyboardButton(
+            "⬅️ Назад к выбору способа",
+            callback_data=f"new_quest:step3_methods:{step_id}"
+        )
+    )
+    return markup
+

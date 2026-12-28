@@ -188,6 +188,85 @@ QUEST_STEPS = {
             },
         }
     },
+
+    3: {
+        "title": "Обмен GRAM на PRIZM",
+        "full_title": "КВЕСТ 3. Обменяйте GRAM на Prizm Coin",
+        "reward_pzm": 1100,
+        "text": (
+            "💟 <b>PRIZM-КВЕСТ</b>\n\n"
+            "<b>Этап 3.</b>\n"
+            "💱 <b>Обменяйте немного GRAM на PRIZM</b>\n\n"
+            "По условиям Квеста нужно купить <b>от 1000 монет</b>. "
+            "За успешное прохождение вы получите щедрый подарок <b>1100 PRIZM</b> 🎁\n\n"
+            "<b>Ваш Кешбэк составит 100%</b> при покупке 1100 PZM 🟣\n\n"
+            "При желании вы сможете продать купленные монеты после получения бонуса и "
+            "<b>вернуть вложенные средства.</b>\n\n"
+            "Жмите, чтобы продолжить 👇"
+        ),
+        "methods_text": (
+            "Купить обернутый жетон PZM в сети TON можно двумя способами:\n\n"
+            "1️⃣ В кошельке <b>MyWallet</b> через встроенный обменник (swap) без перехода на сторонние сервисы. "
+            "Если у вас нет кошелька, вы сможете легко его установить.\n\n"
+            "2️⃣ На децентрализованной бирже <b>DeDust.io</b> со своего TON-кошелька "
+            "без регистрации.\n\n"
+            "Выберите способ покупки 👇"
+        ),
+        "warning": None,
+        "screenshots": ["media/screenshots/swap_step3.jpg"],
+        "guide_buttons": [
+            {"text": "MyWallet", "guide_id": "mywallet"},
+            {"text": "DeDust", "guide_id": "dedust"},
+        ],
+        "extra_buttons": [
+            {"text": "💬 PRIZM-сообщество", "url": "https://t.me/+Sh4sX_2niIQ2YzRi"},
+        ],
+        "guides": {
+            "mywallet": {
+                "guide_id": "mywallet",
+                "title": "🟣 Покупка PZM через MyWallet",
+                "text": (
+                    "1️⃣ Откройте кошелек MyWallet.\n\n"
+                    "2️⃣ Нажмите 🔄 <b>Торговля (Обменять)</b>.\n\n"
+                    "3️⃣ В первой строке выберите <b>GRAM</b> или <b>USDT</b>.\n\n"
+                    "4️⃣ Во второй строке выберите <b>PZM (PRIZM)</b>.\n\n"
+                    "5️⃣ Введите сумму <b>1010 PZM</b> (10 монет понадобятся для комиссии "
+                    "при выводе на личный кошелек).\n\n"
+                    "6️⃣ Нажмите <b>«Обменять»</b> и подтвердите транзакцию.\n\n"
+                    "Вернитесь сюда и нажмите кнопку:\n✅ <b>«Я купил PZM»</b>\n\n"
+                    "Нет кошелька?\nУстановите приложение MyWallet 👇"
+                ),
+                "seed_warning": None,
+                "screenshots": [],
+                "open_button": {"text": "📲 Установить приложение MyWallet", "url": "https://mywallet.io/"},
+                "download_buttons": [],
+            },
+            "dedust": {
+                "guide_id": "dedust",
+                "title": "🟣 Покупка PZM на DEX DeDust.io",
+                "text": (
+                    "1️⃣ Откройте DeDust (кнопка ниже) и подключите свой TON-кошелёк (например, Tonkeeper). "
+                    "Только не покупайте PZM через Telegram Wallet. Токены в нем не отображаются.\n\n"
+                    "2️⃣ В первой строке выберите <b>GRAM</b> или <b>USDT</b>.\n\n"
+                    "3️⃣ Во второй строке выберите <b>PZM (PRIZM)</b> или вставьте адрес токена.\n\n"
+                    "🔎 Адрес токена PZM для сверки:\n"
+                    "<code>EQDROsytSxLtDp_2pRIEainUGqZPRBbXkwayVn7VAT7bHHWL</code>\n\n"
+                    "4️⃣ Введите сумму для покупки <b>от 1010 PZM</b> (10 монет понадобятся "
+                    "на комиссию при выводе на личный кошелек).\n\n"
+                    "5️⃣ Нажмите <b>«Обменять»</b> и подтвердите транзакцию.\n\n"
+                    "Вернитесь сюда и нажмите:\n✅ <b>«Я купил PZM»</b>\n\n"
+                    "Для перехода на DeDust нажмите кнопку ниже 👇"
+                ),
+                "seed_warning": None,
+                "screenshots": ["media/screenshots/dedust_step3.jpg"],   # ← твоя картинка
+                "open_button": {
+                    "text": "Открыть DeDust (GRAM/PZM)",
+                    "url": "https://dedust.io/ru/swap/TON/EQDROsytSxLtDp_2pRIEainUGqZPRBbXkwayVn7VAT7bHHWL"
+                },
+                "download_buttons": [],
+            },
+        },
+    },
 }
 
 
