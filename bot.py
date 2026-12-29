@@ -67,6 +67,8 @@ from keyboards import (
     quest_tx_confirmed_kb,
     quest_step_3_guide_kb,
     quest_step3_intro_kb,
+    quest_step4_intro_kb,
+    quest_step4_guide_kb,
 )
 from texts import (
     DISCLAIMER,
@@ -2139,9 +2141,17 @@ def quest_step_show(call):
     if is_completed:
         text += "\n\n<i>✅ Этот этап уже пройден. Вы можете вернуться сюда, чтобы освежить инструкцию.</i>"
 
+    # Этап 4: подставляем PRIZM-адрес участника из БД
+    if step_id == 4:
+        p = db.get_quest_participant(call.from_user.id)
+        addr = p[0] if p and p[0] else "ваш PRIZM-адрес (появится после Этапа 2)"
+        text = text.replace("{my_prizm}", addr)
+
     # Клавиатура: этап 3 — кнопка «Купить», остальные — выбор способа
     if step_id == 3:
         markup = quest_step3_intro_kb(step_id)
+    elif step_id == 4:
+        markup = quest_step4_intro_kb(step_id)    
     else:
         markup = quest_step_choice_kb(
             step_id,
@@ -2220,6 +2230,8 @@ def quest_step_guide(call):
         markup = quest_step_2_guide_kb(step_id, guide)
     elif step_id == 3:
         markup = quest_step_3_guide_kb(step_id, guide)
+    elif step_id == 4:
+        markup = quest_step4_guide_kb(step_id, guide)
     else:
         markup = quest_step_guide_kb(step_id, guide)
 
@@ -2322,56 +2334,26 @@ def quest_step_complete(call):
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step_final:"))
 def quest_step_final(call):
-    """Финальное подтверждение: начислить награду."""
     bot.answer_callback_query(call.id)
     step_id = int(call.data.split(":")[2])
     step = quest_steps.get_step(step_id)
-    
     if step is None:
         return
-    
-    # Проверяем, не пройден ли уже
-    if db.is_quest_step_completed(call.from_user.id, step_id):
-        bot.answer_callback_query(call.id, "Этот этап уже пройден!", show_alert=True)
-        return
-    
-    # Отмечаем как пройденный
+
     db.mark_quest_step_completed(call.from_user.id, step_id)
-    
-    # Начисляем награду
-    db.add_pzm(call.from_user.id, step["reward_pzm"], f"quest_step_{step_id}")
-    
-    # Показываем результат
-    result_text = (
-        f"✅ <b>Этап {step_id} пройден!</b>\n\n"
-        f"🎁 Вам начислено <b>+{step['reward_pzm']} PZM</b>\n\n"
-        f"Отличная работа! Следующие этапы Квеста уже в разработке. "
-        f"Мы обязательно уведомим вас, когда они откроются 🔔"
-    )
-    
-    # Определяем следующий этап
-    next_step_id = step_id + 1
-    next_step = quest_steps.get_step(next_step_id)
-    
-    markup = types.InlineKeyboardMarkup(row_width=1)
-    
-    if next_step:
-        markup.add(
-            types.InlineKeyboardButton(
-                f"➡️ Этап {next_step_id}: {next_step['title']}",
-                callback_data=f"new_quest:step_show:{next_step_id}"
-            )
-        )
+    reward = step.get("reward_pzm", 0) or 0
+
+    if reward > 0:
+        db.add_pzm(call.from_user.id, reward)
+        text = f"🎉 <b>Этап {step_id} пройден!</b>\n\n🎁 Награда: <b>+{reward} PZM</b>"
     else:
-        # Если следующего этапа пока нет в коде
-        markup.add(
-            types.InlineKeyboardButton(
-                "📋 Вернуться к Квесту", 
-                callback_data="academy:quest"
-            )
-        )
-    
-    edit_or_send(call, result_text, markup)
+        text = f"✅ <b>Этап {step_id} пройден!</b>"   # без награды — без поздравления о PZM
+
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    if quest_steps.get_step(step_id + 1):
+        markup.add(types.InlineKeyboardButton(f"➡️ Этап {step_id + 1}", callback_data=f"new_quest:step_show:{step_id + 1}"))
+    markup.add(types.InlineKeyboardButton("📋 К списку этапов", callback_data="academy:quest"))
+    edit_or_send(call, text, markup)
 
 
 @bot.callback_query_handler(func=lambda call: call.data == "academy:quest")
@@ -2795,6 +2777,44 @@ def quest_cancel3(call):
         back_callback=f"new_quest:step_show:{step_id}"
     )
     edit_or_send(call, text, markup)
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step4_done:"))
+def quest_step4_done(call):
+    bot.answer_callback_query(call.id)
+    step_id = int(call.data.split(":")[2])
+    db.mark_quest_step_completed(call.from_user.id, step_id)
+
+    text = (
+        "✅ <b>Вывод подтверждён!</b>\n\n"
+        "🎉 Вы прошли Этап 4.\n\n"
+        "Остался последний шаг — завершающий пункт Квеста. Нажмите ниже 👇"
+    )
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(types.InlineKeyboardButton("➡️ Этап 5: завершающий пункт", callback_data="new_quest:step_show:5"))
+    markup.add(types.InlineKeyboardButton("📋 Вернуться к Квесту", callback_data="academy:quest"))
+    edit_or_send(call, text, markup)
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:copy_gateway:"))
+def quest_copy_gateway(call):
+    bot.answer_callback_query(call.id)
+    bot.send_message(
+        call.message.chat.id,
+        "👇 Нажмите на адрес, чтобы скопировать:\n<code>ecurrex-prizm.ton</code>",
+        parse_mode="HTML"
+    )
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:copy_myaddr:"))
+def quest_copy_myaddr(call):
+    bot.answer_callback_query(call.id)
+    p = db.get_quest_participant(call.from_user.id)
+    addr = p[0] if p and p[0] else None
+    if addr:
+        bot.send_message(call.message.chat.id, f"👇 Нажмите на адрес, чтобы скопировать:\n<code>{addr}</code>", parse_mode="HTML")
+    else:
+        bot.send_message(call.message.chat.id, "Адрес ещё не сохранён. Пройдите Этап 2 (активация), чтобы он появился здесь.")
 
 
 # Заглушки для кнопок, которые пока не реализованы

@@ -25,7 +25,7 @@ QUEST_STEPS = {
     1: {
         "title": "Создание PRIZM-кошелька",
         "full_title": "КВЕСТ 1. Создание PRIZM-кошелька",
-        "reward_pzm": 50,
+        "reward_pzm": 0,   # создание кошелька без активации не награждаем
         "text": (
             "💟 <b>PRIZM-КВЕСТ</b>\n"
             "<i>Только для новых пользователей</i>\n\n"
@@ -215,8 +215,8 @@ QUEST_STEPS = {
         "warning": None,
         "screenshots": ["media/screenshots/swap_step3.jpg"],
         "guide_buttons": [
-            {"text": "MyWallet", "guide_id": "mywallet"},
-            {"text": "DeDust", "guide_id": "dedust"},
+            {"text": "💎 MyWallet", "guide_id": "mywallet"},
+            {"text": "🔶 DeDust", "guide_id": "dedust"},
         ],
         "extra_buttons": [
             {"text": "💬 PRIZM-сообщество", "url": "https://t.me/+Sh4sX_2niIQ2YzRi"},
@@ -260,12 +260,67 @@ QUEST_STEPS = {
                 "seed_warning": None,
                 "screenshots": ["media/screenshots/dedust_step3.jpg"],   # ← твоя картинка
                 "open_button": {
-                    "text": "Открыть DeDust (GRAM/PZM)",
+                    "text": "🔶 Открыть DeDust (GRAM/PZM)",
                     "url": "https://dedust.io/ru/swap/TON/EQDROsytSxLtDp_2pRIEainUGqZPRBbXkwayVn7VAT7bHHWL"
                 },
                 "download_buttons": [],
             },
         },
+    },
+
+    4: {
+        "title": "Вывод PRIZM на кошелёк",
+        "full_title": "КВЕСТ 4. Вывод PRIZM на кошелёк",
+        "reward_pzm": 0,
+        "text": (
+            "💟 <b>PRIZM-КВЕСТ</b>\n\n"
+            "<b>Этап 4.</b>\n"
+            "📤 <b>Выведите PRIZM на кошелёк</b>\n\n"
+            "Вывод жетонов PZM из сети TON в сеть PRIZM проходит через соединительный шлюз. "
+            "Поэтому в строке «Получатель» указываем TON-адрес шлюза, а в комментарии — свой PRIZM-кошелёк.\n\n"
+            "1️⃣ Скопируйте адрес шлюза <code>ecurrex-prizm.ton</code>\n\n"
+            "2️⃣ Откройте свой 💎 TON-кошелек, нажмите на монету PRIZM ↗️ «Отправить»\n\n"
+            "3️⃣ В верхней строке Получателя вставьте адрес <code>ecurrex-prizm.ton</code>\n\n"
+            "4️⃣ Укажите сумму <b>1010 PZM</b>\n"
+            "Взимается стандартная комиссия сети TON + PRIZM 0,5% от суммы (min 0,05 / max 10 PZM).\n\n"
+            "5️⃣ В комментарии ОБЯЗАТЕЛЬНО укажите свой активированный кошелёк PRIZM:\n"
+            "<code>{my_prizm}</code>\n\n"
+            "6️⃣ Нажмите «Продолжить» в кошельке и здесь 👇"
+        ),
+        "warning": None,
+        "screenshots": ["media/screenshots/withdraw1_step4.jpg"],
+        "guide_buttons": [],
+        "extra_buttons": [
+            {"text": "💬 PRIZM-сообщество", "url": "https://t.me/+Sh4sX_2niIQ2YzRi"},
+        ],
+        "guides": {
+            "withdraw": {
+                "guide_id": "withdraw",
+                "title": "📤 Вывод PZM: проверка данных",
+                "text": (
+                    "Перед отправкой обязательно проверьте, чтобы поля были заполнены правильно:\n\n"
+                    "⏺️ <b>Получатель:</b> <code>ecurrex-prizm.ton</code>\n"
+                    "⏺️ <b>Комментарий:</b> ваш кошелёк PRIZM (комментарий НЕ должен быть зашифрован).\n\n"
+                    "Только после этого жмите «Подтвердить и отправить».\n\n"
+                    "Возвращайтесь сюда и нажмите кнопку ✅ Я вывел Призм 👇"
+                ),
+                "seed_warning": None,
+                "screenshots": ["media/screenshots/withdraw2_step4.jpg"],
+                "download_buttons": [],
+            },
+        },
+    },
+    
+    5: {
+        "title": "Завершающий пункт",
+        "full_title": "КВЕСТ 5. Завершающий пункт",
+        "reward_pzm": 0,
+        "text": "🚧 <b>Этап 5 (заглушка).</b>\n\nСюда добавим текст завершающего пункта и выдачу подарка. Замени этот текст.",
+        "warning": None,
+        "screenshots": [],
+        "guide_buttons": [],
+        "extra_buttons": [],
+        "guides": {},
     },
 }
 

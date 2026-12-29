@@ -921,3 +921,22 @@ def quest_step_3_guide_kb(step_id, guide):
     )
     return markup
 
+
+def quest_step4_intro_kb(step_id):
+    """Экран 1 Этапа 4: копирование + Продолжить."""
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(types.InlineKeyboardButton("📋 Скопировать адрес получателя", callback_data=f"new_quest:copy_gateway:{step_id}"))
+    markup.add(types.InlineKeyboardButton("📋 Скопировать свой PRIZM адрес", callback_data=f"new_quest:copy_myaddr:{step_id}"))
+    markup.add(types.InlineKeyboardButton("▶️ Продолжить", callback_data=f"new_quest:step_guide:{step_id}:withdraw"))
+    markup.add(types.InlineKeyboardButton("⬅️ Назад", callback_data="academy:quest"))
+    return markup
+
+
+def quest_step4_guide_kb(step_id, guide):
+    """Экран 2 Этапа 4: подтверждение вывода."""
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(types.InlineKeyboardButton("✅ Я вывел Призм", callback_data=f"new_quest:step4_done:{step_id}"))
+    markup.add(types.InlineKeyboardButton("⬅️ Назад", callback_data=f"new_quest:step_show:{step_id}"))
+    return markup
+
+
