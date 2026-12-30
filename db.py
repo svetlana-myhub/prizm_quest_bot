@@ -1422,11 +1422,11 @@ def save_quest_participant(tg_id, username, prizm_wallet=None, ton_wallet=None, 
 
 
 def get_quest_participant(tg_id):
-    """Получить данные участника квеста."""
+    """Получить данные участника: (prizm_wallet, prizm_platform, ton_wallet)."""
     conn = get_connection()
     try:
         row = conn.execute(
-            "SELECT prizm_wallet, prizm_platform FROM quest_participants WHERE tg_id = ?",
+            "SELECT prizm_wallet, prizm_platform, ton_wallet FROM quest_participants WHERE tg_id = ?",
             (tg_id,)
         ).fetchone()
         return row

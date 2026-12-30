@@ -940,3 +940,28 @@ def quest_step4_guide_kb(step_id, guide):
     return markup
 
 
+def quest_step5_intro_kb(step_id):
+    """Экран поздравления: подготовка сообщения."""
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(
+        types.InlineKeyboardButton("✍️ Написать сообщение", callback_data=f"new_quest:step5_message:{step_id}")
+    )
+    markup.add(types.InlineKeyboardButton("⬅️ Назад", callback_data="academy:quest"))
+    return markup
+
+
+def quest_step5_message_kb(step_id):
+    """Экран готового сообщения: сообщество + завершение."""
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(
+        types.InlineKeyboardButton("💬 Перейти в PRIZM-сообщество", url="https://t.me/+Sh4sX_2niIQ2YzRi")
+    )
+    markup.add(
+        types.InlineKeyboardButton("✅ Завершить Квест", callback_data=f"new_quest:step5_done:{step_id}")
+    )
+    markup.add(
+        types.InlineKeyboardButton("⬅️ Назад", callback_data=f"new_quest:step_show:{step_id}")
+    )
+    return markup
+
+

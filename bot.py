@@ -69,6 +69,8 @@ from keyboards import (
     quest_step3_intro_kb,
     quest_step4_intro_kb,
     quest_step4_guide_kb,
+    quest_step5_intro_kb, 
+    quest_step5_message_kb,
 )
 from texts import (
     DISCLAIMER,
@@ -2151,7 +2153,9 @@ def quest_step_show(call):
     if step_id == 3:
         markup = quest_step3_intro_kb(step_id)
     elif step_id == 4:
-        markup = quest_step4_intro_kb(step_id)    
+        markup = quest_step4_intro_kb(step_id)   
+    elif step_id == 5:
+        markup = quest_step5_intro_kb(step_id)
     else:
         markup = quest_step_choice_kb(
             step_id,
@@ -2815,6 +2819,60 @@ def quest_copy_myaddr(call):
         bot.send_message(call.message.chat.id, f"👇 Нажмите на адрес, чтобы скопировать:\n<code>{addr}</code>", parse_mode="HTML")
     else:
         bot.send_message(call.message.chat.id, "Адрес ещё не сохранён. Пройдите Этап 2 (активация), чтобы он появился здесь.")
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step5_message:"))
+def quest_step5_message(call):
+    """Готовое сообщение для сообщества (копируется одним тапом)."""
+    bot.answer_callback_query(call.id)
+    step_id = int(call.data.split(":")[2])
+    step = quest_steps.get_step(step_id)
+
+    p = db.get_quest_participant(call.from_user.id)
+    prizm = p[0] if p and p[0] else "PRIZM-XXXX-XXXX-XXXX-XXXXX"
+    ton = p[2] if p and len(p) > 2 and p[2] else "UQ... (ваш TON-адрес)"
+
+    msg = step.get("message_template", "").replace("{ton}", ton).replace("{prizm}", prizm)
+
+    text = (
+        "✍️ <b>Ваше готовое сообщение</b>\n\n"
+        "Адреса кошельков взяты из пройденных вами этапов и автоматически "
+        "подставлены в текст для удобства.\n\n"
+        "Можете дописать пару слов от себя и рассказать, откуда о нас узнали — "
+        "это ускорит выдачу Подарка и сделает нас чуть ближе 💜\n\n"
+        "<b>Нажмите на текст, чтобы скопировать его одним кликом:</b>\n\n"
+        f"<pre>{msg}</pre>\n\n"
+        "<b>Отправьте сообщение в чат сообщества, затем вернитесь и завершите Квест</b> 👇"
+    )
+    edit_or_send(call, text, quest_step5_message_kb(step_id))
+
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith("new_quest:step5_done:"))
+def quest_step5_done(call):
+    """Финал: Квест завершён."""
+    bot.answer_callback_query(call.id)
+    step_id = int(call.data.split(":")[2])
+    db.mark_quest_step_completed(call.from_user.id, step_id)
+
+    text = (
+        "🎉 <b>Квест завершён!</b>\n\n"
+        "Спасибо, что прошли весь путь 💜\n"
+        "Мы проверим выполнение и в течение суток пришлём вам <b>1100 PRIZM</b> — "
+        "о начислении сообщим в чате.\n\n"
+        "📚 Если вы ещё не изучили все <b>10 фактов о PRIZM</b> — обязательно загляните "
+        "в Академию! Там собрана основа и ответы на главные вопросы: что такое PRIZM, чем "
+        "отличается от других криптовалют, какие у неё преимущества, реалии и перспективы.\n\n"
+        "Теперь вы в сообществе, и наш с вами путь только начинается. Участвуйте "
+        "в активностях бота и жизни комьюнити, делитесь с друзьями. Пусть они тоже пройдут Квест "
+        "и откроют для себя мир перспективной криптовалюты PRIZM — без рисков и с заботливой поддержкой 🤝"
+    )
+
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(types.InlineKeyboardButton("📚 10 фактов о PRIZM", callback_data="academy:facts_start"))
+    markup.add(types.InlineKeyboardButton("💬 PRIZM-сообщество", url="https://t.me/+Sh4sX_2niIQ2YzRi"))
+    markup.add(types.InlineKeyboardButton("🏠 Главное меню", callback_data="menu:home"))
+    edit_or_send(call, text, markup)
+
 
 
 # Заглушки для кнопок, которые пока не реализованы
