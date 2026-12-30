@@ -275,10 +275,10 @@ def help_command(message):
 
 
 @bot.message_handler(commands=["menu"])
-def menu_command(message):
-    """Показать главное меню."""
-    db.get_or_create_user(message.from_user.id, message.from_user.username, message.from_user.first_name)
-    bot.send_message(message.chat.id, MAIN_MENU_TEXT, reply_markup=main_menu_kb())
+def cmd_menu(message):
+    """Главное меню (по команде /menu) — то же информативное сообщение."""
+    text, markup = build_main_menu(message.from_user.id, message.from_user.first_name)
+    bot.send_message(message.chat.id, text, parse_mode="HTML", reply_markup=markup)
 
 
 @bot.message_handler(commands=["test"])
@@ -1365,21 +1365,26 @@ def handle_captcha(call):
 
 @bot.callback_query_handler(func=lambda call: call.data == "menu:home")
 def show_main_menu(call):
-    """Главное меню."""
+    """Главное меню (по кнопке)."""
     bot.answer_callback_query(call.id)
-    user = db.get_user(call.from_user.id)
+    text, markup = build_main_menu(call.from_user.id, call.from_user.first_name)
+    edit_or_send(call, text, markup)
+
+
+def build_main_menu(tg_id, first_name):
+    """Единый текст + клавиатура главного меню (для кнопки и для /menu)."""
+    user = db.get_user(tg_id)
     balance = user.get("pzm", 0) if user else 0
-    referral_link = f"https://t.me/PrizmQuestBot?start=ref{call.from_user.id}"
-    
+    referral_link = f"https://t.me/PrizmQuestBot?start=ref{tg_id}"
     text = (
-        f"Здравствуйте, {call.from_user.first_name}! 👋\n\n"
+        f"Здравствуйте, {first_name}! 👋\n\n"
         f"💎 <b>Ваш баланс:</b> {balance} PZM\n"
         f"🔗 <b>Ваша реферальная ссылка:</b>\n"
         f"<code>{referral_link}</code>\n\n"
         f"🎯 Увеличьте свой баланс прямо сейчас! Пройдите интерактивное обучение "
         f"с наградами по кнопке <b>🚀 СТАРТ</b> 👇"
     )
-    edit_or_send(call, text, main_menu_kb())
+    return text, main_menu_kb()
 
 
 @bot.callback_query_handler(func=lambda call: call.data == "menu:daily_bonus")
