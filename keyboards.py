@@ -365,11 +365,11 @@ def academy_kb():
     )
     markup.add(
         types.InlineKeyboardButton("🛡 Безопасность", callback_data="academy:security"),
-        types.InlineKeyboardButton("📖 Крипто-словарь", callback_data="academy:glossary"),
+        types.InlineKeyboardButton("⚡️ Ускорение парамайнинга", callback_data="academy:paramining"),
     )
     markup.add(
         types.InlineKeyboardButton("🎓 Финальный тест", callback_data="academy:final_test"),
-        types.InlineKeyboardButton("⚡️ Ускорение парамайнинга", callback_data="academy:paramining"),
+        types.InlineKeyboardButton("📖 Крипто-словарь", callback_data="academy:glossary"),
     )
     markup.add(
         types.InlineKeyboardButton("📚 Инструкции", callback_data="academy:instructions"),
@@ -558,7 +558,7 @@ def fact_step_kb(fact_id, step_index, total_steps, button_text="➡️ Дале�
         )
     else:
         markup.add(
-            types.InlineKeyboardButton("💪 Всегда готов!", callback_data=f"fact10:quiz:{fact_id}")
+            types.InlineKeyboardButton("✅ Готов!", callback_data=f"fact10:quiz:{fact_id}")
         )
     
     # Кнопка Назад — шаг назад по факту (если не первый шаг)
