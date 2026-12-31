@@ -144,7 +144,7 @@ def final_test_start_kb():
     markup.add(
         types.InlineKeyboardButton(
             "🎓 Начать финальный тест",
-            callback_data="test:start",
+            callback_data="stub:final_test",
         )
     )
     markup.add(
@@ -360,24 +360,22 @@ def academy_kb():
     """Академия PRIZM: 2 колонки."""
     markup = types.InlineKeyboardMarkup(row_width=2)
     markup.add(
-        types.InlineKeyboardButton("💎 10 фактов о Prizm", callback_data="academy:facts_start"),
-        types.InlineKeyboardButton("🟣 Квест: 5 шагов", callback_data="academy:quest"),
+        types.InlineKeyboardButton("💎 10 фактов PRIZM", callback_data="academy:facts_start"),
+        types.InlineKeyboardButton("🟣 КВЕСТ: 5 шагов", callback_data="academy:quest"),
     )
     markup.add(
-        types.InlineKeyboardButton("📚 Крипто-азбука", callback_data="academy:crypto_alphabet"),
-        types.InlineKeyboardButton("🛡 Мифы и Безопасность", callback_data="academy:myths"),
+        types.InlineKeyboardButton("🛡 Безопасность", callback_data="academy:security"),
+        types.InlineKeyboardButton("📖 Крипто-словарь", callback_data="academy:glossary"),
     )
     markup.add(
         types.InlineKeyboardButton("🎓 Финальный тест", callback_data="academy:final_test"),
         types.InlineKeyboardButton("⚡️ Ускорение парамайнинга", callback_data="academy:paramining"),
     )
     markup.add(
-        types.InlineKeyboardButton("📖 Крипто-словарь", callback_data="academy:glossary"),
         types.InlineKeyboardButton("📚 Инструкции", callback_data="academy:instructions"),
+        types.InlineKeyboardButton("🎭 Миф или правда", callback_data="myth:start"),
     )
-    # ДОБАВЛЯЕМ ЭТИ ДВЕ СТРОКИ:
     markup.add(
-        types.InlineKeyboardButton("🎮 Демо-квест", callback_data="academy:old_quest"),
         types.InlineKeyboardButton("⬅️ Назад", callback_data="menu:home"),
     )
     return markup

@@ -282,25 +282,13 @@ def cmd_menu(message):
 
 
 @bot.message_handler(commands=["test"])
-def test_command(message):
-    user = message.from_user
-    db.get_or_create_user(user.id, user.username, user.first_name)
-    
-    # Создаём фейковый call для совместимости с callback
-    class FakeCall:
-        def __init__(self, user_id, chat_id):
-            self.from_user = type('obj', (object,), {'id': user_id})()
-            self.message = type('obj', (object,), {
-                'chat': type('obj', (object,), {'id': chat_id})()
-            })()
-            self.id = None
-        
-        def answer_callback_query(self, id):
-            pass
-    
-    fake_call = FakeCall(message.from_user.id, message.chat.id)
-    start_final_test(fake_call)
-    bot.send_message(message.chat.id, "🎓 Финальный тест запущен!")
+def cmd_test(message):
+    """Финальный тест пока в разработке."""
+    bot.send_message(
+        message.chat.id,
+        "🚧 <b>Раздел в разработке</b>\n\nФинальный тест скоро откроется 🔔",
+        parse_mode="HTML", reply_markup=back_menu_kb("menu:home")
+    )
 
 
 def get_level_text(level):
@@ -1462,20 +1450,72 @@ def show_settings(call):
     edit_or_send(call, SETTINGS_TEXT, settings_kb())
 
 
+@bot.callback_query_handler(func=lambda call: call.data == "academy:security")
+def show_security(call):
+    """Раздел Безопасность."""
+    bot.answer_callback_query(call.id)
+    text = (
+        "🛡 <b>Безопасность в PRIZM</b>\n\n"
+        "🔑 <b>Парольная фраза — главный ключ.</b> Храните на бумаге в надёжном месте, "
+        "никому не передавайте.\n\n"
+        "🚫 Никогда не вводите фразу на сторонних сайтах, не пересылайте в чатах и не храните в скриншотах, "
+        "(в том числе не отправляйте её в этот бот).\n\n"
+        "💬 Поддержка PRIZM <b>никогда</b> не попросит вашу парольную фразу. Она не хранится "
+        "ни на одном сервере в мире, поэтому восстановить её при потере невозможно.\n\n"
+        "✅ Перед отправкой перевода внимательно проверяйте адрес получателя и комментарий.\n\n"
+        "🛜 Никогда не вводите пароли через общественный Wi-Fi. В открытых сетях "
+        "(в кафе, аэропортах, отелях) злоумышленники могут перехватывать трафик и "
+        "за считанные минуты украсть средства.\n\n"
+        "<b>Соблюдая эти базовые правила, вы сохраните свои монеты в безопасности</b> 💜\n\n"
+        "🔐 Хотите сделать свой пароль по-настоящему неуязвимым? Мы подготовили подробную инструкцию о том, "
+        "как составить надёжную фразу и правильно её хранить, чтобы не потерять.\n\n"
+        "Загляните в памятку 👇"
+    )
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(types.InlineKeyboardButton("🔐 Памятка: пароли и хранение", callback_data="stub:password_memo"))
+    markup.add(types.InlineKeyboardButton("⬅️ Назад", callback_data="menu:academy"))
+    edit_or_send(call, text, markup)
+
+    #edit_or_send(call, text, back_menu_kb("menu:academy"))
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "academy:password_memo")
+def show_password_memo(call):
+    """Памятка: надёжные пароли и правила хранения."""
+    bot.answer_callback_query(call.id)
+    text = (
+        "🔐 <b>Памятка: надёжные пароли и хранение</b>\n\n"
+        "<b>Как придумать надёжный пароль:</b>\n"
+        "• Длина от 12–16 символов.\n"
+        "• Буквы + цифры + символы, без словарных слов и дат рождения.\n"
+        "• Уникальный пароль для каждого сервиса — не повторяйте.\n"
+        "• Для обычных паролей удобен менеджер паролей.\n\n"
+        "<b>Как хранить:</b>\n"
+        "• 🔑 Парольную фразу кошелька — только на бумаге (или металле), офлайн.\n"
+        "• ❌ Не в телефоне, не в облаке, не в почте, не в скриншотах и не в менеджере паролей.\n"
+        "• 🗂 Сделайте 2–3 копии и храните в разных надёжных местах.\n"
+        "• 🔥 Защитите от огня и воды (металлическая пластина или ламинат).\n"
+        "• 🤫 Никому не сообщайте и не показывайте.\n\n"
+        "💡 <b>Важно:</b> обычные пароли — в менеджере. Парольная фраза кошелька — "
+        "только бумага. Это разные правила!\n\n"
+        "Сохранили фразу правильно — ваши монеты под защитой 💜"
+    )
+    markup = types.InlineKeyboardMarkup(row_width=1)
+    markup.add(types.InlineKeyboardButton("⬅️ Назад к безопасности", callback_data="academy:security"))
+    edit_or_send(call, text, markup)
+
+
 @bot.callback_query_handler(func=lambda call: call.data == "menu:games")
 def show_games(call):
-    """Игры: Миф или правда + Отгадай слово."""
+    """Игры."""
     bot.answer_callback_query(call.id)
-
     markup = types.InlineKeyboardMarkup(row_width=1)
     markup.add(
-        types.InlineKeyboardButton("🎭 Миф или правда", callback_data="myth:start"),
-        types.InlineKeyboardButton("🔤 Отгадай слово", callback_data="word:start"),
+        types.InlineKeyboardButton("🔤 Отгадай слово", callback_data="games:stub"),
     )
     markup.add(
         types.InlineKeyboardButton("⬅️ Назад", callback_data="menu:home")
     )
-
     edit_or_send(call, "<b>🎮 Игры</b>\n\nВыберите игру:", markup)
 
 
@@ -2844,7 +2884,7 @@ def quest_step5_message(call):
         "Адреса кошельков взяты из пройденных вами этапов и автоматически "
         "подставлены в текст для удобства.\n\n"
         "Можете дописать пару слов от себя и рассказать, откуда о нас узнали — "
-        "это ускорит выдачу Подарка и сделает нас чуть ближе 💜\n\n"
+        "это ускорит выдачу Подарка и сделает нас чуть ближе 🤝\n\n"
         "<b>Нажмите на текст, чтобы скопировать его одним кликом:</b>\n\n"
         f"<pre>{msg}</pre>\n\n"
         "<b>Отправьте сообщение в чат сообщества, затем вернитесь и завершите Квест</b> 👇"
@@ -2861,15 +2901,15 @@ def quest_step5_done(call):
 
     text = (
         "🎉 <b>Квест завершён!</b>\n\n"
-        "Спасибо, что прошли весь путь 💜\n"
+        "Спасибо, что прошли весь путь! 🔥\n"
         "Мы проверим выполнение и в течение суток пришлём вам <b>1100 PRIZM</b> — "
         "о начислении сообщим в чате.\n\n"
         "📚 Если вы ещё не изучили все <b>10 фактов о PRIZM</b> — обязательно загляните "
         "в Академию! Там собрана основа и ответы на главные вопросы: что такое PRIZM, чем "
         "отличается от других криптовалют, какие у неё преимущества, реалии и перспективы.\n\n"
         "Теперь вы в сообществе, и наш с вами путь только начинается. Участвуйте "
-        "в активностях бота и жизни комьюнити, делитесь с друзьями. Пусть они тоже пройдут Квест "
-        "и откроют для себя мир перспективной криптовалюты PRIZM — без рисков и с заботливой поддержкой 🤝"
+        "в активностях бота и жизни комьюнити, делитесь с друзьями 🤝 Пусть они тоже пройдут Квест "
+        "и откроют для себя мир перспективной криптовалюты PRIZM — без рисков и с заботливой поддержкой! 💜"
     )
 
     markup = types.InlineKeyboardMarkup(row_width=1)
@@ -2879,10 +2919,8 @@ def quest_step5_done(call):
     edit_or_send(call, text, markup)
 
 
-
 # Заглушки для кнопок, которые пока не реализованы
 @bot.callback_query_handler(func=lambda call: call.data in (
-    "academy:quest",
     "academy:myths", "academy:paramining",
     "academy:glossary", "inst:buy", "inst:withdraw", "inst:sell",
     "profile:balance", "profile:stats", "ref:my_link", "ref:my_referrals",
@@ -2890,7 +2928,7 @@ def quest_step5_done(call):
     "wallet:ton", "wallet:prizm", "wallet:deposit", "wallet:withdraw",
     "buy:rate", "buy:chart", "buy:calc", "airdrop:promo", "airdrop:box",
     "help:ask", "help:commands", "help:about", "settings:lang_ru",
-    "settings:notifications", "games:stub"
+    "settings:notifications", "games:stub", "stub:final_test", "stub:password_memo"
 ))
 def stub_handler(call):
     """Заглушка для кнопок, которые пока не реализованы."""
@@ -2907,7 +2945,6 @@ if __name__ == "__main__":
         types.BotCommand("reset", "Сбросить прогресс и начать заново"),
         types.BotCommand("help", "Помощь и информация"),
         types.BotCommand("profile", "Мой профиль и баланс"),
-        #types.BotCommand("test", "Пройти финальный тест"),
         types.BotCommand("cancel", "Отменить текущее действие"),
     ])
     
