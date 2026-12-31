@@ -2919,6 +2919,26 @@ def quest_step5_done(call):
     edit_or_send(call, text, markup)
 
 
+import random
+
+def load_predictions(filename="predictions.txt"):
+    # одна строка в файле = одно предсказание
+    with open(filename, encoding="utf-8") as f:
+        return [line.strip() for line in f if line.strip()]
+
+@bot.message_handler(commands=['2027'])
+def prediction_2027(message):
+    try:
+        predictions = load_predictions()
+    except FileNotFoundError:
+        bot.send_message(message.chat.id, "🎄 Файл с предсказаниями потерялся — скоро починю!")
+        return
+
+    text = random.choice(predictions)
+    text = text.replace("{name}", message.from_user.first_name)
+    bot.send_message(message.chat.id, f"🔮 Предсказание на 2027 год:\n\n{text}")
+
+
 # Заглушки для кнопок, которые пока не реализованы
 @bot.callback_query_handler(func=lambda call: call.data in (
     "academy:myths", "academy:paramining",

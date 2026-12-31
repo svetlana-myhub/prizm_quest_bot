@@ -13,6 +13,8 @@ from telebot import types
 import db
 import chart
 
+import random
+
 import sys
 try:
     sys.stdout.reconfigure(line_buffering=True)
@@ -1548,6 +1550,24 @@ def rate_snapshot_loop():
         except Exception as e:
             print(f"⚠️ Снапшот курса: {e}")
         time.sleep(600)
+
+
+def load_predictions(filename="predictions.txt"):
+    # одна строка в файле = одно предсказание
+    with open(filename, encoding="utf-8") as f:
+        return [line.strip() for line in f if line.strip()]
+
+@bot.message_handler(commands=['2027'])
+def prediction_2027(message):
+    try:
+        predictions = load_predictions()
+    except FileNotFoundError:
+        bot.send_message(message.chat.id, "🎄 Файл с предсказаниями потерялся — скоро починю!")
+        return
+
+    text = random.choice(predictions)
+    text = text.replace("{name}", message.from_user.first_name)
+    bot.send_message(message.chat.id, f"🔮 Предсказание на 2027 год:\n\n{text}")
 
 
 def start_alert_bot():
