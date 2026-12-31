@@ -1584,7 +1584,8 @@ def start_alert_bot():
             types.BotCommand("add", "добавить бота в группу"),
             types.BotCommand("chats", "мои чаты и каналы: настройки"),
             types.BotCommand("testalert", "тестовое сообщение с картинкой"),
-            types.BotCommand("activity", "журнал: кто и что делал с ботом"), 
+            types.BotCommand("activity", "журнал: кто и что делал с ботом"),
+            types.BotCommand("2027", "новогоднее предсказание 🔮"),
         ]
         group_cmds = [
             types.BotCommand("help", "краткое руководство по боту"),
@@ -1594,7 +1595,8 @@ def start_alert_bot():
             types.BotCommand("stats", "статистика сделок по периодам"),
             types.BotCommand("alert", "настройки оповещений"),
             types.BotCommand("add", "добавить бота в группу"),
-            types.BotCommand("testalert", "тестовое сообщение с картинкой"),           
+            types.BotCommand("testalert", "тестовое сообщение с картинкой"),  
+            types.BotCommand("2027", "новогоднее предсказание 🔮"),         
         ]
         bot.set_my_commands(private_cmds, scope=types.BotCommandScopeAllPrivateChats())
         bot.set_my_commands(group_cmds, scope=types.BotCommandScopeAllGroupChats())
